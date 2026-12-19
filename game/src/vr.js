@@ -1,9 +1,12 @@
 // نسخة الواقع الافتراضي (WebXR): منظور أول من عيون البطل، تحكم بيدين VR
 import * as THREE from 'three';
 
-export const VRS = { on: false, first: false, fwd: new THREE.Vector3(0, 0, -1), render: null, update: null };
+export const VRS = { on: false, first: false, renderSky: null, fwd: new THREE.Vector3(0, 0, -1), render: null, update: null };
 export const VR_MODE = typeof window !== 'undefined' && (!!window.LEAF_VR || /[?&]vr\b/.test(location.search));
 
+// كويست ٢ (وكويست ١) أضعف من كويست ٣: نخفف أكثر داخل VR
+const UA = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+export const LOW_VR = /OculusBrowser|Quest/.test(UA) && !/Quest 3|Quest Pro/.test(UA);
 const OPTS = { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] };
 const DZ = v => (Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85);
 
@@ -15,14 +18,14 @@ export function initVR(api) {
   // نحط الكاميرا داخل مجموعة نحركها مكان البطل (في الوضع العادي تبقى بدون تأثير)
   const dolly = new THREE.Group(); dolly.name = 'vrDolly';
   scene.add(dolly); dolly.add(camera);
-  const V = { mi: 0, menuEl: null, menuKey: '', stickT: 0, yaw: 0, headY: 1.6, prev: { left: [], right: [] }, sprint: false, turned: false, hudKey: '', hudT: 0, pulse: null };
+  const V = { localYaw: Math.PI, inSky: false, skyYaw: 0, menuBtn: false, mi: 0, menuEl: null, menuKey: '', stickT: 0, yaw: 0, headY: 1.6, prev: { left: [], right: [] }, sprint: false, turned: false, hudKey: '', hudT: 0, pulse: null };
 
   // ---------- زر الدخول ----------
   const btn = document.createElement('button');
   btn.id = 'vrBtn'; btn.textContent = '🥽 ندوّر على نظارة VR…'; btn.disabled = true;
   document.body.appendChild(btn);
   // دقة النظارة حسب مستوى الجودة (لازم قبل بداية الجلسة)
-  const scale = () => { try { renderer.xr.setFramebufferScaleFactor(window.__q?.vrScale?.() ?? 1); } catch (e) {} };
+  const scale = () => { try { const q = window.__q?.vrScale?.() ?? 1; renderer.xr.setFramebufferScaleFactor(LOW_VR ? Math.min(q, 0.75) : q); } catch (e) {} };
   const start = s => renderer.xr.setSession(s).catch(e => api.toast('ما قدرنا نبدأ VR: ' + e.message));
   btn.onclick = async () => {
     if (renderer.xr.isPresenting) { renderer.xr.getSession().end(); return; }
@@ -250,7 +253,7 @@ export function initVR(api) {
     }
     G.joy.x = G.joy.y = 0;
     if (rd(0) || rd(4) || ld(0) || ld(4)) { const b = info.btns[V.mi]; if (b) { V.menuEl = null; buzz(R || L, 0.5, 40); b.click(); } }
-    else if (rd(5) || ld(5)) closeMenu(el);
+    else if (rd(5) || ld(5) || V.menuBtn) closeMenu(el);
     drawMenu(info); menu.visible = true;
     return true;
   }
@@ -278,9 +281,13 @@ export function initVR(api) {
     if (Math.abs(rx) > 0.7 && !V.turned) { V.yaw -= Math.sign(rx) * Math.PI / 6; V.turned = true; }
     else if (Math.abs(rx) < 0.3) V.turned = false;
     // البطل يواجه وين ما تشوف
-    if (G.on && !G.atk) G.heading = headYaw();
+    if (G.on && !G.atk && !G.lock) G.heading = headYaw();
     const mod = !!ln[1]; // قبضة اليسار = تبديل للتقنيات
     syncHands(); patchHero(); animHands(L, R);
+    // زر ☰ في اليد اليسار (الخطوط الثلاث) = قائمة الرحلات
+    let menuBtn = false; for (let i = 6; i < ln.length; i++) if (ld(i)) menuBtn = true;
+    V.menuBtn = menuBtn;
+    if (menuBtn && !openMenu() && G.on) { api.travel?.(); buzz(L, 0.4, 30); V.prev.left = ln; V.prev.right = rn; return; }
     if (menuInput(rd, ld, L, R)) { V.prev.left = ln; V.prev.right = rn; if (performance.now() - V.hudT > 150) { V.hudT = performance.now(); drawHud(); } return; }
     if (inWorld() && W.dlg) { if (rd(0) || rd(4) || ld(4)) nextDlg(); }
     else if (G.on) {
@@ -330,6 +337,8 @@ export function initVR(api) {
     if (hero) hero.root.visible = vis;
     // نحفظ اتجاه النظر وارتفاع الرأس للإطار الجاي
     // بعد الرسم: three.js يحط وضعية الرأس في الكاميرا (نسبة للمجموعة)
+    V.inSky = false;
+    _d.set(0, 0, -1).applyQuaternion(camera.quaternion); V.localYaw = Math.atan2(_d.x, _d.z);
     _q.copy(dolly.quaternion).multiply(camera.quaternion);
     VRS.fwd.set(0, 0, -1).applyQuaternion(_q); VRS.fwd.y = 0; if (VRS.fwd.lengthSq() < 1e-6) VRS.fwd.set(0, 0, -1); VRS.fwd.normalize();
     const localY = camera.position.y; if (localY > 0.3 && localY < 2.6) V.headY += (localY - V.headY) * 0.1;
@@ -337,14 +346,61 @@ export function initVR(api) {
     camera.position.copy(saveP); camera.quaternion.copy(saveQ);
   };
 
+  // ---------- مشهد الكوكب (نهائية بوروتو) داخل النظارة ----------
+  // نكبّر المشهد عشان الكوكب يبين ضخم قدامك، وتشوف موجة الضربة تمشي عليه
+  const SKY_K = 7;
+  VRS.renderSky = (sky, cp) => {
+    if (!V.inSky) { V.inSky = true; V.skyYaw = Math.PI - V.localYaw; }
+    sky.scale.setScalar(SKY_K);
+    const pts = []; sky.traverse(o => { if (o.isPoints) { pts.push([o, o.material.size]); o.material.size *= SKY_K * 0.6; } });
+    dolly.position.set(0, -V.headY, (cp.z * 0.55 + 0.25) * SKY_K);
+    dolly.quaternion.setFromAxisAngle(up, V.skyYaw);
+    const saveP = camera.position.clone(), saveQ = camera.quaternion.clone();
+    camera.position.set(0, 0, 0); camera.quaternion.identity();
+    dolly.updateMatrixWorld(true);
+    renderer.render(sky, camera);
+    sky.scale.setScalar(1); for (const [o, sz] of pts) o.material.size = sz;
+    dolly.position.set(0, 0, 0); dolly.quaternion.identity();
+    camera.position.copy(saveP); camera.quaternion.copy(saveQ);
+  };
+
+  // ---------- وضع كويست ٢: بدون ظلال وعشب أقل ----------
+  const perf = { on: false, light: null, grass: [] };
+  function perfOn() {
+    if (!LOW_VR && (window.__q?.level ?? 0) < 2) return;
+    perf.on = true;
+    const L = api.shadowLight; if (L) { perf.light = L.castShadow; L.castShadow = false; }
+    scene.traverse(o => {
+      if (!o.isInstancedMesh || o.count < 3000) return;
+      if (!o.userData.vrShuffled) { // نخلط الترتيب مرة وحدة عشان نخفف بالتساوي في كل مكان
+        o.userData.vrShuffled = true;
+        const m = o.instanceMatrix.array, c = o.instanceColor?.array, n = o.count;
+        for (let i = n - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          for (let k = 0; k < 16; k++) { const t = m[i * 16 + k]; m[i * 16 + k] = m[j * 16 + k]; m[j * 16 + k] = t; }
+          if (c) for (let k = 0; k < 3; k++) { const t = c[i * 3 + k]; c[i * 3 + k] = c[j * 3 + k]; c[j * 3 + k] = t; }
+        }
+        o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true;
+      }
+      perf.grass.push([o, o.count]); o.count = Math.ceil(o.count * 0.4);
+    });
+  }
+  function perfOff() {
+    if (!perf.on) return; perf.on = false;
+    if (api.shadowLight && perf.light != null) api.shadowLight.castShadow = perf.light;
+    for (const [o, n] of perf.grass) o.count = n; perf.grass.length = 0;
+  }
+
   renderer.xr.addEventListener('sessionstart', () => {
     window.__vrSession = renderer.xr.getSession();
     VRS.on = true; V.yaw = G.heading + Math.PI; V.prev = { left: [], right: [] }; V.hudKey = '';
     VRS.fwd.set(Math.sin(G.heading), 0, Math.cos(G.heading));
     try { renderer.xr.setFoveation(1); } catch (e) {}
+    perfOn();
     btn.textContent = 'اطلع من VR'; document.body.classList.add('invr');
   });
   renderer.xr.addEventListener('sessionend', () => {
+    perfOff();
     VRS.on = false; VRS.first = false; G.joy.x = G.joy.y = 0; G.blockHeld = false; G.sprintHeld = false;
     btn.textContent = '🥽 ادخل VR'; document.body.classList.remove('invr');
   });

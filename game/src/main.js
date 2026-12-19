@@ -5903,7 +5903,7 @@ renderer.setAnimationLoop(() => {
   }
   const lift=G.on&&!W.cine?Math.max(0,.34-camera.position.y):0
   camera.position.y+=lift
-  if(vortex?.cosmic&&!VRS.on)renderer.render(cosmos.sky,cosmos.cam);else showVoid()
+  if(vortex?.cosmic){if(VRS.on)VRS.renderSky(cosmos.sky,cosmos.cam.position);else renderer.render(cosmos.sky,cosmos.cam)}else showVoid()
   camera.position.y-=lift;camera.position.copy(townEye)
   camera.position.sub(_sh);
 });
@@ -5913,7 +5913,7 @@ window.__q = initQuality({ renderer, scene, composer, bloom, shadowLight: key, r
 // ---------- تحكم اليد بالكاميرا ----------
 window.__hand = initHandControl({ G, $, toast, startAttack, slotTech, startUlt, jump, canAct: () => G.on, onDialog: () => { if (G.world && W.dlg) { nextDlg(); return true; } return false; } });
 if (VR_MODE) window.__vr = initVR({ renderer, scene, camera, G, getHero: () => hero, $, toast, startAttack, slotTech, startUlt, jump, useHeal, interact, nextDlg, W, inWorld: () => G.world,
-  travel: () => mapBook(), heroPanel: () => $('heroX').click(),
+  travel: () => mapBook(), shadowLight: key, heroPanel: () => $('heroX').click(),
   talkTown: () => { if (town.on && !G.world && lf.near) { visit(lf.near); return true; } return false; },
   nearName: () => G.world ? (W.near && !W.dlg ? W.near.label : '') : (town.on && lf.near ? stops[lf.near][2] + ' • ' + stops[lf.near][3] : '') });
 // ---------- البداية ----------
