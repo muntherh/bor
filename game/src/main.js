@@ -4585,7 +4585,7 @@ function toMission(){
 function route(){
  const k=choices[choice];if(k==='goal'){toMission();return}
  closeDoors();if(!canGate())return
- let forward=camera.getWorldDirection(new THREE.Vector3());forward.y=0;forward.normalize()
+ let forward=VRS.on?VRS.fwd.clone():camera.getWorldDirection(new THREE.Vector3());forward.y=0;forward.normalize()
  let best=null
  for(let a of [0,.55,-.55,1.16,-1.16,2,-2,Math.PI]){
  let f=forward.clone().applyAxisAngle(new THREE.Vector3(0,1,0),a)
@@ -5912,7 +5912,10 @@ renderer.setAnimationLoop(() => {
 window.__q = initQuality({ renderer, scene, composer, bloom, shadowLight: key, resize, toast, $ });
 // ---------- تحكم اليد بالكاميرا ----------
 window.__hand = initHandControl({ G, $, toast, startAttack, slotTech, startUlt, jump, canAct: () => G.on, onDialog: () => { if (G.world && W.dlg) { nextDlg(); return true; } return false; } });
-if (VR_MODE) window.__vr = initVR({ renderer, scene, camera, G, getHero: () => hero, $, toast, startAttack, slotTech, startUlt, jump, useHeal, interact, nextDlg, W, inWorld: () => G.world });
+if (VR_MODE) window.__vr = initVR({ renderer, scene, camera, G, getHero: () => hero, $, toast, startAttack, slotTech, startUlt, jump, useHeal, interact, nextDlg, W, inWorld: () => G.world,
+  travel: () => mapBook(), heroPanel: () => $('heroX').click(),
+  talkTown: () => { if (town.on && !G.world && lf.near) { visit(lf.near); return true; } return false; },
+  nearName: () => G.world ? (W.near && !W.dlg ? W.near.label : '') : (town.on && lf.near ? stops[lf.near][2] + ' • ' + stops[lf.near][3] : '') });
 // ---------- البداية ----------
 try {
   await Promise.all([plantAssets(),setHero(HEROES[S.hero] ? S.hero : 'saqr', true)]);

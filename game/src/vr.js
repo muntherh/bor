@@ -9,12 +9,13 @@ const DZ = v => (Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85);
 
 export function initVR(api) {
   const { renderer, scene, camera, G, getHero, $, startAttack, slotTech, startUlt, jump, useHeal, interact, nextDlg, W, inWorld } = api;
+  const talkTown = api.talkTown || (() => false), nearName = api.nearName || (() => '');
   renderer.xr.enabled = true;
   renderer.xr.setReferenceSpaceType('local-floor');
   // نحط الكاميرا داخل مجموعة نحركها مكان البطل (في الوضع العادي تبقى بدون تأثير)
   const dolly = new THREE.Group(); dolly.name = 'vrDolly';
   scene.add(dolly); dolly.add(camera);
-  const V = { yaw: 0, headY: 1.6, prev: { left: [], right: [] }, sprint: false, turned: false, hudKey: '', hudT: 0, pulse: null };
+  const V = { mi: 0, menuEl: null, menuKey: '', stickT: 0, yaw: 0, headY: 1.6, prev: { left: [], right: [] }, sprint: false, turned: false, hudKey: '', hudT: 0, pulse: null };
 
   // ---------- زر الدخول ----------
   const btn = document.createElement('button');
@@ -53,7 +54,8 @@ export function initVR(api) {
   function drawHud() {
     const dlg = W.dlg ? ($('dlgN')?.textContent || '') + ': ' + ($('dlgT')?.textContent || '') : '';
     const toastEl = $('toast'), toast = toastEl && toastEl.classList.contains('show') ? toastEl.textContent : '';
-    const info = dlg || toast || txt('banner') || txt('prompt');
+    const nn = nearName();
+    const info = dlg || toast || txt('banner') || (nn ? 'اضغط X  •  ' + nn : '') || txt('prompt');
     const hp = Math.max(0, Math.min(1, (G.hp || 0) / (G.max || 100)));
     const key = info + '|' + hp.toFixed(2);
     if (key === V.hudKey) return; V.hudKey = key;
@@ -66,6 +68,85 @@ export function initVR(api) {
     if (line) lines.push(line);
     for (const l of lines.slice(0, 4)) { cx.fillText(l, 984, y); y += 52; }
     tex.needsUpdate = true;
+  }
+
+  // ---------- قوائم اللعبة (الرحلات، الحوار، النتائج) داخل النظارة ----------
+  const MENUS = ['journal', 'doors', 'dres', 'res', 'cmb'];
+  const mcv = document.createElement('canvas'); mcv.width = 1024; mcv.height = 1024;
+  const mcx = mcv.getContext('2d'); const mtex = new THREE.CanvasTexture(mcv); mtex.colorSpace = THREE.SRGBColorSpace;
+  const menu = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshBasicMaterial({ map: mtex, transparent: true, depthTest: false, depthWrite: false }));
+  menu.position.set(0, 0.02, -1.15); menu.renderOrder = 1000; menu.visible = false; camera.add(menu);
+  const shown = el => el && !el.hidden && el.offsetParent !== null;
+  function openMenu() {
+    for (const id of MENUS) { const el = $(id); if (el && !el.hidden) return el; }
+    return null;
+  }
+  function menuInfo(el) {
+    const t = id => ($(id)?.textContent || '').trim();
+    const id = el.id;
+    const title = id === 'journal' ? t('titleL') : id === 'dres' ? t('dresT') : id === 'res' ? 'انتهى التحدي • ' + t('resScore') : (el.querySelector('h2,h3')?.textContent || '').trim();
+    const desc = id === 'journal' ? t('textL') : id === 'dres' ? t('dresS') : id === 'doors' ? 'اختر منطقة ثم امشِ داخل البوابة المضيئة' : '';
+    const btns = [...el.querySelectorAll('button')].filter(shown);
+    return { title, desc, btns };
+  }
+  function wrap(ctx, text, maxW) {
+    const out = []; let line = '';
+    for (const w of String(text).split(/\s+/)) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; }
+    if (line) out.push(line); return out;
+  }
+  function drawMenu(info) {
+    const key = info.title + '|' + info.desc + '|' + V.mi + '|' + info.btns.map(b => b.textContent).join('/');
+    if (key === V.menuKey) return; V.menuKey = key;
+    const c = mcx; c.clearRect(0, 0, 1024, 1024);
+    c.fillStyle = 'rgba(10,12,32,.9)'; c.beginPath(); c.roundRect(8, 8, 1008, 1008, 36); c.fill();
+    c.strokeStyle = '#4fc8ff'; c.lineWidth = 4; c.stroke();
+    c.direction = 'rtl'; c.textAlign = 'right';
+    c.fillStyle = '#ffd36b'; c.font = 'bold 54px Tajawal, Tahoma, sans-serif';
+    c.fillText(info.title.slice(0, 40), 970, 86);
+    c.fillStyle = '#cdd6ff'; c.font = '34px Tajawal, Tahoma, sans-serif';
+    let y = 140; for (const l of wrap(c, info.desc, 920).slice(0, 2)) { c.fillText(l, 970, y); y += 42; }
+    // نعرض ٨ أزرار حول الزر المختار
+    const n = info.btns.length, per = 8, first = Math.max(0, Math.min(n - per, V.mi - 3));
+    y = Math.max(y + 10, 200);
+    for (let i = first; i < Math.min(n, first + per); i++) {
+      const b = info.btns[i], sel = i === V.mi;
+      const main = (b.firstChild?.nodeType === 3 ? b.firstChild.textContent : b.textContent).trim();
+      const small = b.querySelector('small')?.textContent?.trim() || '';
+      c.fillStyle = sel ? '#1e6fa8' : 'rgba(255,255,255,.08)'; c.beginPath(); c.roundRect(50, y, 924, 84, 18); c.fill();
+      if (sel) { c.strokeStyle = '#9fe8ff'; c.lineWidth = 4; c.stroke(); }
+      c.fillStyle = '#fff'; c.font = 'bold 40px Tajawal, Tahoma, sans-serif'; c.fillText((sel ? '◀ ' : '') + main.slice(0, 30), 950, y + 54);
+      if (small) { c.textAlign = 'left'; c.fillStyle = '#a9b6dd'; c.font = '28px Tajawal, Tahoma, sans-serif'; c.fillText(small.slice(0, 28), 74, y + 52); c.textAlign = 'right'; }
+      y += 96;
+    }
+    if (first > 0) { c.fillStyle = '#9fe8ff'; c.fillText('▲', 520, 196); }
+    if (first + per < n) { c.fillStyle = '#9fe8ff'; c.fillText('▼', 520, y + 30); }
+    c.fillStyle = '#9fe8ff'; c.font = '30px Tajawal, Tahoma, sans-serif'; c.textAlign = 'center';
+    c.fillText('العصا فوق/تحت للاختيار  •  الزناد أو A للتأكيد  •  B للرجوع', 512, 990);
+    mtex.needsUpdate = true;
+  }
+  function closeMenu(el) {
+    const back = el.id === 'journal' ? $('closeL') : el.id === 'doors' ? $('gClose') : el.id === 'cmb' ? $('cmbX') : el.id === 'res' ? $('resClose') : el.id === 'dres' ? $('dTrain') : null;
+    if (back) back.click(); else el.hidden = true;
+  }
+  // يرجع true إذا القائمة مفتوحة (ونوقف أزرار القتال)
+  function menuInput(rd, ld, L, R) {
+    const el = openMenu();
+    if (!el) { V.menuEl = null; menu.visible = false; return false; }
+    const info = menuInfo(el);
+    if (el !== V.menuEl) { V.menuEl = el; V.mi = 0; V.menuKey = ''; V.stickT = 0; }
+    const n = info.btns.length;
+    if (n) {
+      V.mi = Math.min(V.mi, n - 1);
+      const sy = (R ? R.gamepad.axes[3] || 0 : 0) || (L ? L.gamepad.axes[3] || 0 : 0);
+      const now = performance.now();
+      if (Math.abs(sy) > 0.6) { if (now - V.stickT > 260) { V.mi = (V.mi + (sy > 0 ? 1 : -1) + n) % n; V.stickT = now; buzz(R || L, 0.2, 15); } }
+      else V.stickT = 0;
+    }
+    G.joy.x = G.joy.y = 0;
+    if (rd(0) || rd(4) || ld(0) || ld(4)) { const b = info.btns[V.mi]; if (b) { V.menuEl = null; buzz(R || L, 0.5, 40); b.click(); } }
+    else if (rd(5) || ld(5)) closeMenu(el);
+    drawMenu(info); menu.visible = true;
+    return true;
   }
 
   // ---------- أزرار اليدين ----------
@@ -93,6 +174,7 @@ export function initVR(api) {
     // البطل يواجه وين ما تشوف
     if (G.on && !G.atk) G.heading = headYaw();
     const mod = !!ln[1]; // قبضة اليسار = تبديل للتقنيات
+    if (menuInput(rd, ld, L, R)) { V.prev.left = ln; V.prev.right = rn; if (performance.now() - V.hudT > 150) { V.hudT = performance.now(); drawHud(); } return; }
     if (inWorld() && W.dlg) { if (rd(0) || rd(4) || ld(4)) nextDlg(); }
     else if (G.on) {
       if (mod) {
@@ -105,8 +187,10 @@ export function initVR(api) {
         if (rd(5)) { startAttack('blast'); buzz(R, 0.5); }
       }
       if (rd(3)) { startUlt(); buzz(R, 1, 120); buzz(L, 1, 120); }
-      if (ld(4) && !(inWorld() && interact())) jump();
-      if (ld(5)) useHeal();
+      // X: تكلّم مع اللي جنبك (أو نطّة إذا ما في أحد)
+      if (ld(4)) { if (mod) api.heroPanel?.(); else if (!(inWorld() ? interact() : talkTown())) jump(); }
+      // Y: قائمة الرحلات والانتقال • قبضة اليسار + Y: علاج
+      if (ld(5)) { if (mod) useHeal(); else api.travel?.(); }
     }
     V.prev.left = ln; V.prev.right = rn;
     if (performance.now() - V.hudT > 150) { V.hudT = performance.now(); drawHud(); }
