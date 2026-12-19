@@ -1,7 +1,7 @@
 // نسخة الواقع الافتراضي (WebXR): منظور أول من عيون البطل، تحكم بيدين VR
 import * as THREE from 'three';
 
-export const VRS = { on: false, fwd: new THREE.Vector3(0, 0, -1), render: null, update: null };
+export const VRS = { on: false, first: false, fwd: new THREE.Vector3(0, 0, -1), render: null, update: null };
 export const VR_MODE = typeof window !== 'undefined' && (!!window.LEAF_VR || /[?&]vr\b/.test(location.search));
 
 const OPTS = { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] };
@@ -36,14 +36,119 @@ export function initVR(api) {
   }).catch(() => {});
   else btn.textContent = 'متصفحك ما يدعم VR. افتح الرابط من نظارة VR';
 
-  // ---------- يدين اللاعب ----------
-  const handMat = new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.85 });
+  // ---------- يدين اللاعب: يد البطل نفسه (غوجو وغيره) ----------
+  const LOOKS = {
+    gojo: { skin: 0xf6dccb, sleeve: 0x15151d, cuff: 0x2b2d3d, glow: [0x4fa8ff, 0xff3355] },
+    boruto: { skin: 0xf1c9a6, sleeve: 0x1c1c25, cuff: 0xc9393f, glow: [0x7fd6ff, 0x7fd6ff] },
+    deku: { skin: 0xf1c9a6, sleeve: 0x2d7356, cuff: 0xf2f2f2, glow: [0x28ff9b, 0x28ff9b] },
+    saqr: { skin: 0xd6a37c, sleeve: 0x2f7f78, cuff: 0x1d1d22, glow: [0x5fd4ff, 0x5fd4ff] },
+    raad: { skin: 0xd6a37c, sleeve: 0x7d1f2c, cuff: 0x232a5c, glow: [0xb78cff, 0xb78cff] },
+  };
+  function seg(len, r, mat) {
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.001, len - 2 * r), 4, 8), mat);
+    m.rotation.x = Math.PI / 2; m.position.z = -len / 2; m.castShadow = false; return m;
+  }
+  // اليد مبنية والكف لتحت والأصابع لقدّام، بعدين نلفها لوضعية مسكة اليد
+  function makeHand(side, look) {
+    const sgn = side === 'right' ? 1 : -1;
+    const skin = new THREE.MeshStandardMaterial({ color: look.skin, roughness: 0.55 });
+    const cloth = new THREE.MeshStandardMaterial({ color: look.sleeve, roughness: 0.85 });
+    const cuffM = new THREE.MeshStandardMaterial({ color: look.cuff, roughness: 0.6 });
+    const root = new THREE.Group(), H = new THREE.Group(); root.add(H);
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.026, 0.088), skin); H.add(palm);
+    const knuck = new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.058, 4, 8), skin); knuck.rotation.z = Math.PI / 2; knuck.position.set(0, 0.001, -0.042); H.add(knuck);
+    const fingers = [];
+    const spec = [[-0.029, 0.044, 0.033, 0.0092], [-0.0095, 0.049, 0.036, 0.0095], [0.0105, 0.046, 0.033, 0.009], [0.029, 0.036, 0.026, 0.0082]];
+    for (const [x, a, b, r] of spec) {
+      const p1 = new THREE.Group(); p1.position.set(x * sgn, 0, -0.046); H.add(p1);
+      p1.add(seg(a, r, skin));
+      const p2 = new THREE.Group(); p2.position.z = -a; p1.add(p2); p2.add(seg(b, r * 0.92, skin));
+      fingers.push([p1, p2]);
+    }
+    // الإبهام
+    const t0 = new THREE.Group(); t0.position.set(-0.04 * sgn, -0.006, 0.012); t0.rotation.y = 0.75 * sgn; H.add(t0);
+    t0.add(seg(0.036, 0.0115, skin));
+    const t1 = new THREE.Group(); t1.position.z = -0.036; t0.add(t1); t1.add(seg(0.03, 0.0105, skin));
+    // المعصم والكم
+    const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.05, 12), skin); wrist.rotation.x = Math.PI / 2; wrist.position.z = 0.06; H.add(wrist);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.041, 0.026, 16), cuffM); cuff.rotation.x = Math.PI / 2; cuff.position.z = 0.09; H.add(cuff);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.047, 0.26, 16), cloth); sleeve.rotation.x = Math.PI / 2; sleeve.position.z = 0.225; H.add(sleeve);
+    // كرة الطاقة عند أطراف الأصابع
+    const glowC = look.glow[side === 'right' ? 1 : 0];
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 12), new THREE.MeshBasicMaterial({ color: glowC, transparent: true, opacity: 0.95, depthWrite: false }));
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); orb.add(core);
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), new THREE.MeshBasicMaterial({ color: glowC, transparent: true, opacity: 0.25, depthWrite: false }));
+    orb.add(halo); orb.position.set(0, -0.035, -0.12); orb.visible = false; H.add(orb);
+    // من وضعية «الكف لتحت» إلى مسكة يد التحكم (الإبهام فوق)
+    H.rotation.z = -sgn * Math.PI / 2; H.rotation.x = -0.25; H.position.set(0.028 * sgn, -0.01, 0.035);
+    root.userData = { fingers, thumb: [t0, t1], orb, halo, sgn, mats: [skin, cloth, cuffM] };
+    return root;
+  }
+  function poseHand(h, curl, index, thumb, peace) {
+    const { fingers, thumb: [t0, t1], sgn } = h.userData;
+    fingers.forEach(([p1, p2], i) => {
+      const c = peace && i < 2 ? 0.05 : i === 0 ? index : curl;
+      p1.rotation.x = -c * 1.45; p2.rotation.x = -c * 1.6;
+      if (peace) p1.rotation.y = i === 0 ? 0.12 * sgn : i === 1 ? -0.12 * sgn : 0; else p1.rotation.y = 0;
+    });
+    t0.rotation.x = -thumb * 0.5; t1.rotation.x = -thumb * 0.9; t0.rotation.y = (0.75 - thumb * 0.55) * sgn;
+  }
   const ctrls = [0, 1].map(i => {
     const g = renderer.xr.getControllerGrip(i);
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), handMat); g.add(m);
-    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), new THREE.MeshBasicMaterial({ color: 0x4fc8ff, transparent: true, opacity: 0.25, depthWrite: false })); g.add(glow);
+    g.addEventListener('connected', e => { g.userData.side = e.data.handedness; g.userData.heroId = null; });
+    g.addEventListener('disconnected', () => { g.userData.side = null; });
     dolly.add(g); return g;
   });
+  function syncHands() {
+    const id = getHero()?.id || 'gojo';
+    for (const g of ctrls) {
+      const side = g.userData.side; if (side !== 'left' && side !== 'right') continue;
+      if (g.userData.heroId === id && g.userData.hand) continue;
+      if (g.userData.hand) { g.remove(g.userData.hand); g.userData.hand.traverse(o => { o.geometry?.dispose(); }); g.userData.hand.userData.mats.forEach(m => m.dispose()); }
+      g.userData.hand = makeHand(side, LOOKS[id] || LOOKS.gojo); g.userData.heroId = id; g.add(g.userData.hand);
+    }
+  }
+  // مكان اليدين في العالم (بعد كل رسم) عشان التقنيات تطلع من يدك
+  const handW = { left: new THREE.Vector3(), right: new THREE.Vector3() }, handOk = { left: false, right: false };
+  const BASE_GWP = THREE.Object3D.prototype.getWorldPosition;
+  function patchBone(b, side) {
+    if (!b || b.__vrSide) return; b.__vrSide = side;
+    b.getWorldPosition = function (t) { return VRS.on && VRS.first && handOk[side] ? t.copy(handW[side]) : BASE_GWP.call(this, t); };
+  }
+  function patchHero() {
+    const h = getHero(); if (!h) return;
+    patchBone(h.bones?.RightHand, 'right'); patchBone(h.bones?.LeftHand, 'left');
+    const r = h.retarget?.bones; if (r) { patchBone(r.handR_141, 'right'); patchBone(r.handL_116, 'left'); }
+  }
+  const _tip = new THREE.Vector3();
+  function readHands() {
+    handOk.left = handOk.right = false;
+    for (const g of ctrls) {
+      const side = g.userData.side, hand = g.userData.hand; if (!hand || !g.visible || (side !== 'left' && side !== 'right')) continue;
+      hand.userData.orb.getWorldPosition(_tip); handW[side].copy(_tip).addScaledVector(VRS.fwd, 0.28); handOk[side] = true;
+    }
+  }
+  function animHands(L, R) {
+    const val = (src, i) => (src?.gamepad?.buttons[i]?.value || 0), touch = (src, i) => !!src?.gamepad?.buttons[i]?.touched;
+    const h = getHero(), gojo = h?.id === 'gojo', atk = G.atk, lim = atk?.limit;
+    const fistR = !!atk && !gojo, peace = gojo && lim === 4;
+    const tech = !!(L && val(L, 1) > 0.5), t = performance.now() / 1000;
+    for (const g of ctrls) {
+      const hand = g.userData.hand; if (!hand) continue;
+      const side = g.userData.side, src = side === 'left' ? L : R;
+      let curl = Math.max(val(src, 1), fistR ? 1 : 0), index = Math.max(val(src, 0), fistR ? 1 : 0);
+      const thumb = touch(src, 3) || touch(src, 4) || touch(src, 5) || curl > 0.6 ? 0.85 : 0.25;
+      // غوجو: اليمين تفتح السبابة والوسطى (توسّع المجال)، واليد تنفتح مع الأزرق/الأحمر
+      const open = gojo && lim != null && lim < 4 && ((lim === 0 && side === 'left') || (lim === 1 && side === 'right') || lim === 2);
+      if (open) curl = index = 0.1;
+      poseHand(hand, curl, index, thumb, peace && side === 'right');
+      // كرة الطاقة: تظهر وقت التقنيات، ومع غوجو الأزرق يسار والأحمر يمين
+      const { orb, halo } = hand.userData;
+      const show = tech || open || (lim === 4 && side === 'right') || (lim === 2);
+      orb.visible = show;
+      if (show) { const k = 1 + Math.sin(t * 14 + (side === 'left' ? 0 : 2)) * 0.12; orb.scale.setScalar((open ? 1.3 : 0.8) * k); halo.material.opacity = 0.18 + 0.1 * Math.sin(t * 9); }
+    }
+  }
 
   // ---------- لوحة معلومات صغيرة تتبع النظر ----------
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 320;
@@ -60,7 +165,8 @@ export function initVR(api) {
     const key = info + '|' + hp.toFixed(2);
     if (key === V.hudKey) return; V.hudKey = key;
     cx.clearRect(0, 0, 1024, 320);
-    cx.fillStyle = 'rgba(8,10,28,.72)'; cx.beginPath(); cx.roundRect(4, 4, 1016, 312, 28); cx.fill();
+    // بدون كلام: بس شريط الصحة عشان ما يغطي يدينك
+    cx.fillStyle = 'rgba(8,10,28,.72)'; cx.beginPath(); cx.roundRect(4, 4, 1016, info ? 312 : 78, 28); cx.fill();
     cx.fillStyle = '#3b1420'; cx.fillRect(40, 30, 944, 26); cx.fillStyle = hp > 0.3 ? '#4fe3a0' : '#ff4f6a'; cx.fillRect(40 + 944 * (1 - hp), 30, 944 * hp, 26);
     cx.direction = 'rtl'; cx.textAlign = 'right'; cx.fillStyle = '#fff'; cx.font = 'bold 40px Tajawal, Tahoma, sans-serif';
     const words = info.split(/\s+/); let line = '', y = 120; const lines = [];
@@ -174,6 +280,7 @@ export function initVR(api) {
     // البطل يواجه وين ما تشوف
     if (G.on && !G.atk) G.heading = headYaw();
     const mod = !!ln[1]; // قبضة اليسار = تبديل للتقنيات
+    syncHands(); patchHero(); animHands(L, R);
     if (menuInput(rd, ld, L, R)) { V.prev.left = ln; V.prev.right = rn; if (performance.now() - V.hudT > 150) { V.hudT = performance.now(); drawHud(); } return; }
     if (inWorld() && W.dlg) { if (rd(0) || rd(4) || ld(4)) nextDlg(); }
     else if (G.on) {
@@ -201,7 +308,7 @@ export function initVR(api) {
   VRS.render = () => {
     const hero = getHero();
     const saveP = camera.position.clone(), saveQ = camera.quaternion.clone();
-    const first = G.on && hero;
+    const first = !!(G.on && hero); VRS.first = first;
     if (first) {
       const ht = hero.root.scale.x || 1.8, eye = ht * 0.93;
       const r = hero.root.position;
@@ -218,6 +325,7 @@ export function initVR(api) {
     if (first) hero.root.visible = false;
     hud.visible = true;
     renderer.render(scene, camera);
+    readHands();
     hud.visible = false;
     if (hero) hero.root.visible = vis;
     // نحفظ اتجاه النظر وارتفاع الرأس للإطار الجاي
@@ -237,7 +345,7 @@ export function initVR(api) {
     btn.textContent = 'اطلع من VR'; document.body.classList.add('invr');
   });
   renderer.xr.addEventListener('sessionend', () => {
-    VRS.on = false; G.joy.x = G.joy.y = 0; G.blockHeld = false; G.sprintHeld = false;
+    VRS.on = false; VRS.first = false; G.joy.x = G.joy.y = 0; G.blockHeld = false; G.sprintHeld = false;
     btn.textContent = '🥽 ادخل VR'; document.body.classList.remove('invr');
   });
   return { dolly, V, hud, ctrls, G, getHero };
