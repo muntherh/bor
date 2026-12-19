@@ -34,7 +34,7 @@ export function initStorm(api) {
   const btn = document.createElement('button'); btn.className = 'hb'; btn.id = 'stormBtn'; btn.type = 'button'; btn.textContent = '🌩️ قبضة العاصفة';
   const hand = $('handBtn'); (hand?.parentElement || document.body).insertBefore(btn, hand ? hand.nextSibling : null);
   const hud = document.createElement('div'); hud.id = 'stormHud'; hud.hidden = true;
-  hud.innerHTML = '<b>🌩️ قبضة العاصفة</b><span id="stormDmg">الدمار ٠٪</span><span id="stormSay">وريني يدك</span><button type="button" id="stormFix">🏗 رجّع القرية</button><button type="button" id="stormHelpB">الإشارات</button><ul id="stormHelp" hidden></ul>';
+  hud.innerHTML = '<b>🌩️ قبضة العاصفة</b><span id="stormDmg">الدمار ٠٪</span><span id="stormSay">وريني يدك</span><button type="button" id="stormFix">🏗 رجّع القرية</button><button type="button" id="stormHelpB">الإشارات</button><div id="stormPads"></div><ul id="stormHelp" hidden></ul>';
   document.body.appendChild(hud);
   const cur = document.createElement('div'); cur.id = 'stormCur'; cur.hidden = true; document.body.appendChild(cur);
   const help = hud.querySelector('#stormHelp');
@@ -46,11 +46,24 @@ export function initStorm(api) {
 #stormHelp{flex-basis:100%;list-style:none;margin:4px 0 0;padding:0;display:grid;gap:4px;font-size:13px}#stormHelp li{display:grid;grid-template-columns:64px 1fr auto;gap:8px;align-items:center}#stormHelp li span{font-size:18px}#stormHelp li i{font-style:normal;opacity:.7;direction:ltr}
 #stormCur{position:fixed;z-index:5;width:44px;height:44px;margin:-22px 0 0 -22px;border:3px solid #c7a8ff;border-radius:50%;box-shadow:0 0 18px #b46bff;pointer-events:none;transition:transform .08s}
 #stormCur.fire{transform:scale(1.6);border-color:#ffd38a}
-@media(max-width:900px){#stormHud{bottom:auto;top:110px}}`;
+#stormPads{display:none;flex-basis:100%;gap:6px;justify-content:center}#stormPads button{min-width:48px;min-height:48px;font-size:22px;padding:0}#stormPads button.on{background:#c7a8ff;color:#140e22}
+@media(max-width:900px){#stormHud{bottom:auto;top:110px}}
+/* الجوال: أزرار القوى للمس، وزر الكاميرا وزر العاصفة ثابتين على اليسار عشان ما يضيعون */
+@media(pointer:coarse){#stormPads{display:flex}#stormHud{bottom:auto;top:62px;max-width:calc(100vw - 16px);padding:6px 8px;gap:6px}#stormHud b,#stormHelpB{display:none}
+body.arena #hud #handBtn,body.arena #hud #stormBtn{position:fixed;left:8px;z-index:7;min-height:46px;padding:0 12px;font-size:14px}body.arena #hud #handBtn{top:42%}body.arena #hud #stormBtn{top:calc(42% + 54px)}body.arena #hud #handHelpBtn{position:fixed;left:8px;top:calc(42% - 52px);z-index:7}}`;
   document.head.appendChild(st);
   const renderHelp = () => { help.innerHTML = STORM_MOVES.map(m => `<li><span>${m[1]}</span><div><b>${nameOf(m[0])}</b> • ${m[3]}<br><small>${m[2]}</small></div><i>${m[4]}</i></li>`).join('') + '<li><span>👍</span><div><b>رجّع القرية</b><br><small>إبهام فوق ثابت ثانيتين</small></div><i>Y</i></li>'; };
   hud.querySelector('#stormHelpB').onclick = () => { renderHelp(); help.hidden = !help.hidden; };
   hud.querySelector('#stormFix').onclick = () => repair();
+  // أزرار القوى للمس (الجوال): الضغطة تطلق القوة على الدائرة، أو وسط الشاشة
+  const pads = hud.querySelector('#stormPads');
+  pads.innerHTML = STORM_MOVES.map(m => `<button type="button" data-k="${m[0]}" aria-label="${m[3]}">${m[1].split(' ')[0]}</button>`).join('');
+  pads.addEventListener('click', e => {
+    const b = e.target.closest('[data-k]'); if (!b) return; e.stopPropagation(); const k = b.dataset.k;
+    if (k === 'grab') { if (held) { grabDrop(); b.classList.remove('on'); } else { grabStart(aimPoint()); if (held) b.classList.add('on'); } return; }
+    doCast(k, aimPoint());
+  });
+  pads.addEventListener('pointerup', e => e.stopPropagation());
   const say = t => { const e = $('stormSay'); if (e) e.textContent = t; vrText(t); };
 
   function setOn(v) {
