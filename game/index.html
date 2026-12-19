@@ -304,7 +304,7 @@ body.seated #handChip,body.whirl #handChip{display:none!important}</style></head
 <script>
 // إعلان اللعبة: يشتغل أول ما تفتح اللعبة، واللعبة تتحمّل وراه
 (function () {
-  var NO = /[?&](nointro|world|arena)\b/.test(location.search);
+  var NO = /[?&](nointro|world|arena|watch)\b/.test(location.search);
   var active = null, broken = false;
   function el(t, a, txt) { var e = document.createElement(t); for (var k in a) e.setAttribute(k, a[k]); if (txt) e.textContent = txt; return e; }
   function open(fromClick) {

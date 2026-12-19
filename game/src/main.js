@@ -1515,7 +1515,7 @@ function rivalKO(dir) {if(!R.ko)prize();
   const rewardEpoch=lf.epoch;setTimeout(() => rewardEpoch===lf.epoch&&R.ko&&(G.world ? worldDuelWon() : showDuelResult(true)), 3200);
 }
 // الخصم يضرب اللاعب
-function playerHit(dir, dmg, heavy, at, from) {if(voidState.time>0||voidState.shield>0){ringFx(at,0x58edff,.9);sfx('block');return}
+function playerHit(dir, dmg, heavy, at, from) {if(WATCH.on)dmg=Math.round(dmg*.4);if(voidState.time>0||voidState.shield>0){ringFx(at,0x58edff,.9);sfx('block');return}
   if (G.ko || !(G.duel || G.world) || G.lock) return;
   if (POW.shield > 0) { hitText(at.clone().setY(at.y + 0.3), 'محمي', 'blk'); burst(at, 16, 0x9fe8ff, 3, 0.3); sfx('block'); return; }
   dmg = Math.round(dmg * DIFF[diffKey].dmg * (POW.storm > 0 ? 0.4 : 1));
@@ -5495,7 +5495,7 @@ function mapBook(){if(G.atk?.limit===4)return;
  if(!G.on||lf.busy||vortex||town.leap||G.ko||G.duel&&R.ko||W.cine||W.dlg||W.loading)return
  if(!$('journal').hidden)return shut()
  closeDoors()
- let entries=[['بوابة الورق','العودة للمدينة',()=>go('gate')],['مادارا','قمر الدم  •  7',()=>go('moon')],['كوراما','نار وكرة طاقة',()=>go('kurama')],['ميدوريا','تحدّي ديكو',()=>go('deku')],['إيتاتشي','ساحة التشونين',()=>go('itachi')],['ساسكي','تدريب النهر',()=>go('sasuke')],['مقاتل الظل','اختبار التشونين',()=>go('shadow')],['موموشيكي','المدرجات',()=>go('momo')],['البلدة القديمة','فوق الأسطح',()=>go('old')],['مبنى المجلس','وسط القرية',()=>go('hall')],['سوق السيوف','تجهيز وشراء',()=>go('shop')],['ناروتو','ابدأ المهام',()=>go('naruto')],['حي النهر','الطريق الشرقي',()=>go('east')],['الحي الغربي','البيوت الجديدة',()=>go('west')],['ساحة الدمى','تدريب حر',()=>go('arena')],['نزال حر','مواجهة سريعة',()=>go('duel')],...Object.entries(ZONES).map(([k,z])=>[z.name,'وادي الصقور',()=>go('w:'+k)])]
+ let entries=[['بوابة الورق','العودة للمدينة',()=>go('gate')],['مادارا','قمر الدم  •  7',()=>go('moon')],['معركة العظماء','غوجو ضد مادارا • مشاهدة',()=>{shut();watchBattle()}],['كوراما','نار وكرة طاقة',()=>go('kurama')],['ميدوريا','تحدّي ديكو',()=>go('deku')],['إيتاتشي','ساحة التشونين',()=>go('itachi')],['ساسكي','تدريب النهر',()=>go('sasuke')],['مقاتل الظل','اختبار التشونين',()=>go('shadow')],['موموشيكي','المدرجات',()=>go('momo')],['البلدة القديمة','فوق الأسطح',()=>go('old')],['مبنى المجلس','وسط القرية',()=>go('hall')],['سوق السيوف','تجهيز وشراء',()=>go('shop')],['ناروتو','ابدأ المهام',()=>go('naruto')],['حي النهر','الطريق الشرقي',()=>go('east')],['الحي الغربي','البيوت الجديدة',()=>go('west')],['ساحة الدمى','تدريب حر',()=>go('arena')],['نزال حر','مواجهة سريعة',()=>go('duel')],...Object.entries(ZONES).map(([k,z])=>[z.name,'وادي الصقور',()=>go('w:'+k)])]
  panel('انتقال فوري   •   L2',G.duel?'اختيار وجهة ينهي النزال الحالي دون مكافأة.':'اختر وجهة  •  الأسهم للتنقّل  •  × للتأكيد  •  ○ للرجوع',entries)
 }
 async function go(k){
@@ -5832,12 +5832,152 @@ function vFrame(dt){
 }
 
 const _sh = new THREE.Vector3();
+
+// ---------- مشاهدة معركة العظماء: غوجو ضد مادارا، القتال تلقائي والكاميرا سينمائية ----------
+const WATCH = { on: false, starting: false, next: 0, combo: 0, blockT: 0, side: 1, sideT: 0, dom: false, shot: 0, shotT: 0, ang: 0, cam: new THREE.Vector3(), tgt: new THREE.Vector3(), snap: true, slowT: 0, over: 0, leapT: 0, lastPhase: 1 };
+window.__watchOn = false;
+const wv = new THREE.Vector3(), wv2 = new THREE.Vector3();
+async function watchBattle() {
+  if (WATCH.starting || lf.busy || vortex) return;
+  WATCH.starting = true; shut?.();
+  try {
+    if (hero?.id !== 'gojo') { toast('نجهّز غوجو…'); await setHero('gojo'); }
+    WATCH.on = window.__watchOn = true; WATCH.dom = false; WATCH.over = 0; WATCH.snap = true; WATCH.shot = 0; WATCH.shotT = 3.5; WATCH.lastPhase = 1;
+    document.body.classList.add('watching'); $('watchHud').hidden = false; $('watchEnd').hidden = true;
+    await challenge('moon');
+    if (!L.active || !R.on) throw Error('moon');
+    R.hp = R.max = 520; G.max = G.hp = 100; G.heals = 6; updBars();
+    $('vcD').textContent = 'معركة العظماء'; $('vcN').textContent = 'غوجو  ✕  مادارا';
+    banner('معركة العظماء', 'غوجو ساتورو ضد مادارا أوتشيها', 'gold');
+  } catch (e) { console.warn(e); stopWatch(true); toast('ما قدرنا نفتح ساحة المعركة، جرّب مرة ثانية'); }
+  finally { WATCH.starting = false; }
+}
+function stopWatch(goHome) {
+  WATCH.on = window.__watchOn = false; G.joy.x = G.joy.y = 0; G.sprintHeld = G.blockHeld = false; G.slow = 1;
+  document.body.classList.remove('watching'); $('watchHud').hidden = true; $('watchEnd').hidden = true;
+  if (goHome) { if (W.fight) endWorldFight(); enterTown(); }
+}
+// وين الخطر: علامة ضربة مادارا أو النيازك
+function watchDanger() {
+  let best = null, bd = 1e9;
+  if (apex.move?.aim) { const a = apex.move, d = Math.hypot(a.aim.x - G.pos.x, a.aim.z - G.pos.z); if (d < a.radius + 1.6) { best = a.aim; bd = d; } }
+  for (const m of L.meteors) if (m.t > 0 && m.circle.visible) { const p = m.circle.position, r = m.circle.scale.x || 2, d = Math.hypot(p.x - G.pos.x, p.z - G.pos.z); if (d < r + 1.4 && d < bd) { best = p; bd = d; } }
+  return best;
+}
+function watchLeap() { // يطير فوق ويضرب الأرض
+  if (G.air || G.atk || G.stun > 0 || G.ko || G.cd > 0) return;
+  jump(); if (!G.air) return; G.vy = 12.5; G.dive = true; WATCH.leapT = T; watchShot(4, 1.6);
+}
+function watchPilot(dt) {
+  if (!WATCH.on) return;
+  if (WATCH.slowT > 0) { WATCH.slowT -= dt; if (WATCH.slowT <= 0) G.slow = 1; }
+  // المعركة خلصت ورجعنا للقرية: نرجّع التحكم لك ونخلي زر الإعادة
+  if (!L.active || !R.on) { if (!WATCH.starting) { if (!WATCH.over) WATCH.over = 1; if (WATCH.over === 1) { WATCH.over = 2; G.slow = 1; document.body.classList.remove('watching'); $('watchEnd').hidden = false; } } return; }
+  G.joy.x = G.joy.y = 0; G.sprintHeld = false; G.blockHeld = false;
+  if (R.ko || G.ko) { if (!WATCH.over) { WATCH.over = 1; setTimeout(() => { if (WATCH.on) $('watchEnd').hidden = false; }, 2600); banner(R.ko ? 'غوجو انتصر' : 'مادارا انتصر', R.ko ? 'اللانهائية ما تنكسر' : 'قمر الدم أقوى الليلة', 'gold'); } return; }
+  if (G.cd > 0 || G.lock) return;
+  // مادارا يتحول (سوسانو): لقطة قريبة وبطء
+  if (R.phase !== WATCH.lastPhase) { WATCH.lastPhase = R.phase; watchShot(2, 2.6); watchSlow(0.35, 1.2); }
+  const to = wv.copy(R.pos).sub(G.pos).setY(0), d = to.length() || 0.01; to.divideScalar(d);
+  const perp = wv2.set(-to.z, 0, to.x);
+  if (T > WATCH.sideT) { WATCH.side = Math.random() < 0.5 ? -1 : 1; WATCH.sideT = T + 1.5 + Math.random() * 2; }
+  const move = new THREE.Vector3(); let sprint = false;
+  const danger = watchDanger();
+  if (danger) { move.set(G.pos.x - danger.x, 0, G.pos.z - danger.z).normalize().addScaledVector(perp, 0.5 * WATCH.side); sprint = true; }
+  else if (d > 7.5) { move.copy(to); sprint = true; }
+  else if (d > 3) move.copy(to).multiplyScalar(0.45).addScaledVector(perp, 0.8 * WATCH.side);
+  else if (d < 1.3) move.copy(to).multiplyScalar(-0.6);
+  // الصد: مادارا يضرب وهو قريب
+  if (R.atk && d < 3.2 && WATCH.blockT <= 0 && !G.atk && Math.random() < dt * 6) WATCH.blockT = 0.45 + Math.random() * 0.3;
+  if (WATCH.blockT > 0) { WATCH.blockT -= dt; G.blockHeld = true; move.set(0, 0, 0); sprint = false; }
+  // القرارات
+  const v = voidState, ready = i => v.cd[i] <= 0;
+  if (!G.atk && !G.air && !G.blockHeld && T > WATCH.next) {
+    WATCH.next = T + 0.3 + Math.random() * 0.45;
+    const r = Math.random();
+    if (G.hp < G.max * 0.35 && G.heals > 0 && r < 0.5) useHeal();
+    else if (R.phase >= 2 && !WATCH.dom && ready(4)) { castV(4); WATCH.dom = true; watchShot(5, 4.5); watchSlow(0.4, 1); }
+    else if (ready(3) && (danger || G.hp < G.max * 0.55) && r < 0.45) { castV(3); watchShot(1, 2); }
+    else if (d < 2.6) { if (r < 0.22) watchLeap(); else { castV(5); WATCH.combo = 2 + Math.floor(Math.random() * 3); } }
+    else if (d < 10 && ready(2) && r < 0.3) { castV(2); watchShot(3, 3); watchSlow(0.45, 0.8); }
+    else if (d < 9 && ready(0) && r < 0.55) castV(0);
+    else if (d < 7 && ready(1) && r < 0.55) castV(1);
+    else if (d < 6.5 && r < 0.25) watchLeap();
+  }
+  if (WATCH.combo > 0 && G.atk?.limit === 5 && G.atk.t > 0.18 && !G.atk.chain) { castV(5); WATCH.combo--; }
+  // نحول الاتجاه لعصا تحكم نسبةً للكاميرا (نفس حساب moveInput)
+  if (move.lengthSq() > 1e-4) {
+    move.normalize();
+    const cf = VRS.on ? VRS.fwd.clone() : new THREE.Vector3().subVectors(controls.target, camera.position).setY(0).normalize();
+    const cr = new THREE.Vector3(-cf.z, 0, cf.x);
+    G.joy.y = -move.dot(cf); G.joy.x = move.dot(cr); G.sprintHeld = sprint;
+  }
+}
+function watchSlow(k, t) { G.slow = k; WATCH.slowT = t; }
+function watchShot(i, t) { if (WATCH.shot !== i) WATCH.snap = true; WATCH.shot = i; WATCH.shotT = t || 3 + Math.random() * 2; }
+// الكاميرا: لقطات تتبدل، تتبع الاثنين وتقرب وقت الحركات الكبيرة
+function watchCam(dt) {
+  if (!WATCH.on || !L.active || !R.on) return;
+  WATCH.shotT -= dt;
+  if (WATCH.shotT <= 0) { const pick = [0, 0, 1, 2, 3, 4]; let n; do n = pick[Math.floor(Math.random() * pick.length)]; while (n === WATCH.shot && Math.random() < 0.7); watchShot(n, 3.5 + Math.random() * 2.5); }
+  const gy = (G.y || 0), mid = new THREE.Vector3().addVectors(G.pos, R.pos).multiplyScalar(0.5); mid.y = 1.3 + gy * 0.5;
+  const to = new THREE.Vector3().subVectors(R.pos, G.pos).setY(0); const sep = to.length() || 1; to.divideScalar(sep);
+  const side = new THREE.Vector3(-to.z, 0, to.x);
+  const pos = new THREE.Vector3(), tgt = mid.clone();
+  WATCH.ang += dt * 0.22;
+  switch (WATCH.shot) {
+    case 1: // ورا غوجو
+      pos.copy(G.pos).addScaledVector(to, -3.2).addScaledVector(side, 1.2).setY(1.9 + gy); tgt.copy(R.pos).setY(2.1); break;
+    case 2: // ورا مادارا (أطول)
+      pos.copy(R.pos).addScaledVector(to, 3.6).addScaledVector(side, -1.4).setY(3.1); tgt.copy(G.pos).setY(1.3 + gy); break;
+    case 3: // زاوية واطية بطولية
+      pos.copy(mid).addScaledVector(side, sep * 0.6 + 4.2).setY(0.45); tgt.y = 1.9 + gy * 0.6; break;
+    case 4: // من فوق (الطيران)
+      pos.copy(mid).addScaledVector(side, 5).addScaledVector(to, -2).setY(7.5 + gy); tgt.y = 1 + gy; break;
+    case 5: // المجال: يدور قريب حول غوجو
+      pos.set(G.pos.x + Math.sin(WATCH.ang * 3) * 3.4, 1.7, G.pos.z + Math.cos(WATCH.ang * 3) * 3.4); tgt.copy(G.pos).setY(1.5); break;
+    default: { // تدور حولهم من بعيد
+      const r = 6.5 + sep * 0.8; pos.set(mid.x + Math.sin(WATCH.ang) * r, 2.8 + Math.sin(WATCH.ang * 0.7) * 0.8, mid.z + Math.cos(WATCH.ang) * r); }
+  }
+  // ما ننزل تحت الأرض ولا نطلع برا الساحة كثير
+  pos.y = Math.max(0.35, pos.y); const pr = Math.hypot(pos.x, pos.z); if (pr > 17) { pos.x *= 17 / pr; pos.z *= 17 / pr; }
+  if (VRS.on) { // في النظارة: لقطات ثابتة بدون حركة عشان ما تدوخ
+    if (WATCH.snap) { WATCH.cam.copy(pos); WATCH.tgt.copy(tgt); WATCH.snap = false; }
+    WATCH.tgt.lerp(tgt, 1 - Math.exp(-dt * 2));
+  } else if (WATCH.snap) { WATCH.cam.copy(pos); WATCH.tgt.copy(tgt); WATCH.snap = false; }
+  else { const k = 1 - Math.exp(-dt * 3.2); WATCH.cam.lerp(pos, k); WATCH.tgt.lerp(tgt, 1 - Math.exp(-dt * 5)); }
+  camera.position.copy(WATCH.cam); controls.target.copy(WATCH.tgt); camera.lookAt(WATCH.tgt);
+}
+{
+  const hudW = document.createElement('div'); hudW.id = 'watchHud'; hudW.hidden = true;
+  hudW.innerHTML = '<b>👑 معركة العظماء</b><span>غوجو ✕ مادارا</span><button type="button" id="watchCamB">🎥 لقطة ثانية</button><button type="button" id="watchSlowB">🐢 بطيء</button><button type="button" id="watchExit">خروج</button><div id="watchEnd" hidden><button type="button" id="watchAgain">↻ شاهدها مرة ثانية</button></div>';
+  document.body.appendChild(hudW);
+  const st = document.createElement('style');
+  st.textContent = `#watchHud{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:8;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;background:#140b16e0;border:1px solid #f2b84b88;border-radius:16px;padding:8px 14px;color:#fff;font:15px Tajawal,Tahoma,sans-serif;max-width:94vw}
+#watchHud[hidden]{display:none}#watchHud b{color:#f2b84b;font:700 18px "Reem Kufi",Tajawal,sans-serif}#watchHud button{min-height:42px;padding:0 12px;border-radius:10px;border:1px solid #ffffff33;background:#ffffff14;color:#fff;font:700 14px Tajawal,Tahoma,sans-serif;cursor:pointer}
+#watchHud button.on{background:#f2b84b;color:#1d1206}#watchEnd{flex-basis:100%;display:flex;justify-content:center}#watchEnd[hidden]{display:none}#watchAgain{background:linear-gradient(90deg,#f2b84b,#e0703e)!important;color:#1d1206!important;min-height:48px!important;font-size:16px!important}
+body.watching #hud .top,body.watching #techbar,body.watching #heal,body.watching #pw,body.watching #joy,body.watching #pads,body.watching #help,body.watching #toolsL,body.watching #ledger,body.watching #stormHud{display:none!important}
+#watchBtn{width:100%;margin-top:8px;min-height:52px;font-size:17px;background:linear-gradient(90deg,#3b1d6e,#a0213c);color:#fff}`;
+  document.head.appendChild(st);
+  $('watchCamB').onclick = () => watchShot((WATCH.shot + 1) % 5, 6);
+  $('watchSlowB').onclick = e => { const on = !e.currentTarget.classList.contains('on'); e.currentTarget.classList.toggle('on', on); G.slow = on ? 0.45 : 1; WATCH.slowT = on ? 1e9 : 0; };
+  $('watchExit').onclick = () => stopWatch(true);
+  $('watchAgain').onclick = async () => { stopWatch(true); await new Promise(r => setTimeout(r, 400)); watchBattle(); };
+  // زر في لوحة البطل
+  const wb = document.createElement('button'); wb.className = 'btn'; wb.id = 'watchBtn'; wb.type = 'button'; wb.textContent = '👑 مشاهدة معركة العظماء';
+  wb.onclick = () => watchBattle();
+  const anchor = $('trailerBtn') || $('world'); anchor?.insertAdjacentElement('afterend', wb);
+  addEventListener('keydown', e => { if (WATCH.on && e.code === 'Escape') { e.stopImmediatePropagation(); stopWatch(true); } }, true);
+}
+
 renderer.setAnimationLoop(() => {
   clock.update(); const rawDt = clock.getDelta(), dt = Math.min(0.05, rawDt); T += dt; window.__q?.frame(rawDt, VRS.on);
   pollPad();if(VRS.on)VRS.update();if(lf.busy||!$('journal').hidden||!doors.hidden){if(VRS.on)VRS.render();return}leafFrame(dt);gateUpdate(dt);window.__storm?.update(dt);
   if (G.on && hero) {
+    watchPilot(dt);
     arenaUpdate(dt);
     controls.update();
+    watchCam(dt);
   } else {
     controls.update();
     if (hero) {
@@ -5933,4 +6073,5 @@ $('boot').remove();
 if (location.search.includes('world')) enterWorld();
 else if (location.search.includes('arena')) enterArena();
 else enterTown();
+if (/[?&]watch\b/.test(location.search)) setTimeout(watchBattle, 900);
 }

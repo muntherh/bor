@@ -1,5 +1,6 @@
 // نسخة الواقع الافتراضي (WebXR): منظور أول من عيون البطل، تحكم بيدين VR
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export const VRS = { on: false, first: false, renderSky: null, fwd: new THREE.Vector3(0, 0, -1), render: null, update: null };
 export const VR_MODE = typeof window !== 'undefined' && (!!window.LEAF_VR || /[?&]vr\b/.test(location.search));
@@ -47,55 +48,135 @@ export function initVR(api) {
     saqr: { skin: 0xd6a37c, sleeve: 0x2f7f78, cuff: 0x1d1d22, glow: [0x5fd4ff, 0x5fd4ff] },
     raad: { skin: 0xd6a37c, sleeve: 0x7d1f2c, cuff: 0x232a5c, glow: [0xb78cff, 0xb78cff] },
   };
-  function seg(len, r, mat) {
-    const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.001, len - 2 * r), 4, 8), mat);
-    m.rotation.x = Math.PI / 2; m.position.z = -len / 2; m.castShadow = false; return m;
+  function seg(len, r, mat, r2 = r) {
+    // عقلة إصبع: أسطوانة تضعف شوي لطرفها مع مفصل دائري في البداية
+    const g = new THREE.Group();
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, len, 10, 1, true), mat);
+    m.rotation.x = Math.PI / 2; m.position.z = -len / 2; m.castShadow = false;
+    const j = new THREE.Mesh(new THREE.SphereGeometry(r * 1.04, 10, 8), mat);
+    g.add(m, j); return g;
   }
-  // اليد مبنية والكف لتحت والأصابع لقدّام، بعدين نلفها لوضعية مسكة اليد
+  // يد البطل: أبعاد يد حقيقية، كف مدوّر، ثلاث عقل لكل إصبع، أظافر، وإبهام طالع من جنب الكف
+  // مبنية والكف لتحت والأصابع لقدّام، بعدين نلفها لوضعية مسكة يد التحكم
   function makeHand(side, look) {
     const sgn = side === 'right' ? 1 : -1;
-    const skin = new THREE.MeshStandardMaterial({ color: look.skin, roughness: 0.55 });
+    const skin = new THREE.MeshStandardMaterial({ color: look.skin, roughness: 0.62, metalness: 0 });
+    skin.emissive.setHex(look.skin).multiplyScalar(0.06);
+    const nailM = new THREE.MeshStandardMaterial({ color: new THREE.Color(look.skin).lerp(new THREE.Color(0xffffff), 0.45), roughness: 0.35 });
     const cloth = new THREE.MeshStandardMaterial({ color: look.sleeve, roughness: 0.85 });
     const cuffM = new THREE.MeshStandardMaterial({ color: look.cuff, roughness: 0.6 });
     const root = new THREE.Group(), H = new THREE.Group(); root.add(H);
-    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.026, 0.088), skin); H.add(palm);
-    const knuck = new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.058, 4, 8), skin); knuck.rotation.z = Math.PI / 2; knuck.position.set(0, 0.001, -0.042); H.add(knuck);
+    // الكف: صندوق مدوّر أعرض عند المفاصل وأضيق عند المعصم
+    const palmGeo = new RoundedBoxGeometry(0.08, 0.028, 0.092, 3, 0.012);
+    { const p = palmGeo.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i), k = 1 - Math.max(0, z) * 1.6; p.setX(i, p.getX(i) * k); if (p.getY(i) < 0) p.setY(i, p.getY(i) * 1.15); } palmGeo.computeVertexNormals(); }
+    const palm = new THREE.Mesh(palmGeo, skin); palm.position.z = -0.004; H.add(palm);
+    // بروز عضلة الإبهام تحت الكف
+    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), skin); pad.scale.set(1, 0.55, 1.35); pad.position.set(-0.024 * sgn, -0.01, 0.018); H.add(pad);
     const fingers = [];
-    const spec = [[-0.029, 0.044, 0.033, 0.0092], [-0.0095, 0.049, 0.036, 0.0095], [0.0105, 0.046, 0.033, 0.009], [0.029, 0.036, 0.026, 0.0082]];
-    for (const [x, a, b, r] of spec) {
-      const p1 = new THREE.Group(); p1.position.set(x * sgn, 0, -0.046); H.add(p1);
-      p1.add(seg(a, r, skin));
-      const p2 = new THREE.Group(); p2.position.z = -a; p1.add(p2); p2.add(seg(b, r * 0.92, skin));
-      fingers.push([p1, p2]);
-    }
-    // الإبهام
-    const t0 = new THREE.Group(); t0.position.set(-0.04 * sgn, -0.006, 0.012); t0.rotation.y = 0.75 * sgn; H.add(t0);
-    t0.add(seg(0.036, 0.0115, skin));
-    const t1 = new THREE.Group(); t1.position.z = -0.036; t0.add(t1); t1.add(seg(0.03, 0.0105, skin));
-    // المعصم والكم
-    const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.05, 12), skin); wrist.rotation.x = Math.PI / 2; wrist.position.z = 0.06; H.add(wrist);
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.041, 0.026, 16), cuffM); cuff.rotation.x = Math.PI / 2; cuff.position.z = 0.09; H.add(cuff);
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.047, 0.26, 16), cloth); sleeve.rotation.x = Math.PI / 2; sleeve.position.z = 0.225; H.add(sleeve);
+    //       x        عقلة١  عقلة٢  عقلة٣   نصف القطر  بداية z
+    const spec = [[-0.0285, 0.041, 0.025, 0.021, 0.0094, -0.046], [-0.0095, 0.045, 0.028, 0.022, 0.0098, -0.049], [0.0095, 0.042, 0.026, 0.021, 0.0092, -0.047], [0.0275, 0.033, 0.02, 0.018, 0.0081, -0.041]];
+    spec.forEach(([x, a, b, c, r, z0], i) => {
+      const p1 = new THREE.Group(); p1.position.set(x * sgn, 0.002, z0); p1.rotation.y = (0.06 - i * 0.04) * sgn; H.add(p1);
+      p1.add(seg(a, r, skin, r * 0.93));
+      const p2 = new THREE.Group(); p2.position.z = -a; p1.add(p2); p2.add(seg(b, r * 0.93, skin, r * 0.86));
+      const p3 = new THREE.Group(); p3.position.z = -b; p2.add(p3); p3.add(seg(c, r * 0.86, skin, r * 0.8));
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(r * 0.8, 10, 8), skin); tip.position.z = -c; p3.add(tip);
+      const nail = new THREE.Mesh(new THREE.SphereGeometry(r * 0.72, 10, 6), nailM); nail.scale.set(1, 0.32, 1.15); nail.position.set(0, r * 0.62, -c * 0.62); p3.add(nail);
+      fingers.push([p1, p2, p3]);
+    });
+    // الإبهام: ثلاث عقل، طالع من جنب الكف قريب من المعصم
+    const t0 = new THREE.Group(); t0.position.set(-0.034 * sgn, -0.008, 0.026); t0.rotation.set(0.12, 0.95 * sgn, -0.55 * sgn); H.add(t0);
+    t0.add(seg(0.036, 0.0128, skin, 0.0118));
+    const t1 = new THREE.Group(); t1.position.z = -0.036; t0.add(t1); t1.add(seg(0.029, 0.0112, skin, 0.0104));
+    const t2 = new THREE.Group(); t2.position.z = -0.029; t1.add(t2); t2.add(seg(0.024, 0.0102, skin, 0.0094));
+    const tt = new THREE.Mesh(new THREE.SphereGeometry(0.0094, 10, 8), skin); tt.position.z = -0.024; t2.add(tt);
+    const tn = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 10, 6), nailM); tn.scale.set(1, 0.32, 1.15); tn.position.set(0, 0.0065, -0.015); t2.add(tn);
+    // المعصم والساعد والكم (أقصر من قبل عشان ما يغطي نظرك)
+    const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.028, 0.055, 14), skin); wrist.scale.set(1.25, 0.78, 1); wrist.rotation.x = Math.PI / 2; wrist.position.z = 0.066; H.add(wrist);
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.008, 8, 20), cuffM); cuff.scale.set(1.15, 0.88, 1); cuff.position.z = 0.1; H.add(cuff);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.044, 0.15, 16, 1, true), cloth); sleeve.scale.set(1.12, 0.9, 1); sleeve.rotation.x = Math.PI / 2; sleeve.position.z = 0.177; H.add(sleeve);
     // كرة الطاقة عند أطراف الأصابع
     const glowC = look.glow[side === 'right' ? 1 : 0];
     const orb = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 12), new THREE.MeshBasicMaterial({ color: glowC, transparent: true, opacity: 0.95, depthWrite: false }));
     const core = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); orb.add(core);
     const halo = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), new THREE.MeshBasicMaterial({ color: glowC, transparent: true, opacity: 0.25, depthWrite: false }));
-    orb.add(halo); orb.position.set(0, -0.035, -0.12); orb.visible = false; H.add(orb);
+    orb.add(halo); orb.position.set(0, -0.035, -0.13); orb.visible = false; H.add(orb);
     // من وضعية «الكف لتحت» إلى مسكة يد التحكم (الإبهام فوق)
-    H.rotation.z = -sgn * Math.PI / 2; H.rotation.x = -0.25; H.position.set(0.028 * sgn, -0.01, 0.035);
-    root.userData = { fingers, thumb: [t0, t1], orb, halo, sgn, mats: [skin, cloth, cuffM] };
+    H.rotation.z = -sgn * Math.PI / 2; H.rotation.x = -0.25; H.position.set(0.028 * sgn, -0.01, 0.04);
+    root.userData = { fingers, thumb: [t0, t1, t2], orb, halo, sgn, mats: [skin, cloth, cuffM, nailM] };
+    poseHand(root, 0.15, 0.12, 0.3, false);
     return root;
   }
+  // الثني يتوزع على العقل الثلاث مثل اليد الحقيقية، وفيه ثنية خفيفة دايماً عشان ما تبان خشبية
   function poseHand(h, curl, index, thumb, peace) {
-    const { fingers, thumb: [t0, t1], sgn } = h.userData;
-    fingers.forEach(([p1, p2], i) => {
-      const c = peace && i < 2 ? 0.05 : i === 0 ? index : curl;
-      p1.rotation.x = -c * 1.45; p2.rotation.x = -c * 1.6;
-      if (peace) p1.rotation.y = i === 0 ? 0.12 * sgn : i === 1 ? -0.12 * sgn : 0; else p1.rotation.y = 0;
+    const { fingers, thumb: [t0, t1, t2], sgn } = h.userData;
+    fingers.forEach(([p1, p2, p3], i) => {
+      let c = peace && i < 2 ? 0.04 : i === 0 ? index : curl;
+      c = Math.max(c, 0.1 + i * 0.03);
+      p1.rotation.x = -c * 1.35; p2.rotation.x = -c * 1.6; p3.rotation.x = -c * 1.15;
+      p1.rotation.y = peace ? (i === 0 ? 0.14 : i === 1 ? -0.1 : 0) * sgn : (0.06 - i * 0.04) * sgn;
     });
-    t0.rotation.x = -thumb * 0.5; t1.rotation.x = -thumb * 0.9; t0.rotation.y = (0.75 - thumb * 0.55) * sgn;
+    t0.rotation.x = 0.12 - thumb * 0.3; t0.rotation.y = (0.95 - thumb * 0.45) * sgn;
+    t1.rotation.x = -thumb * 0.55; t2.rotation.x = -0.1 - thumb * 0.7;
   }
+
+  // ---------- يدين متتبَّعة (بدون يد تحكم): نرسم اليد من مفاصلك الحقيقية ----------
+  // ٢٥ مفصل: ٠ المعصم، ١-٤ الإبهام، ٥-٩ السبابة، ١٠-١٤ الوسطى، ١٥-١٩ البنصر، ٢٠-٢٤ الخنصر
+  const BONES = [[1, 2], [2, 3], [3, 4], [6, 7], [7, 8], [8, 9], [11, 12], [12, 13], [13, 14], [16, 17], [17, 18], [18, 19], [21, 22], [22, 23], [23, 24]];
+  const cylU = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true), sphU = new THREE.SphereGeometry(1, 12, 10);
+  const palmU = new RoundedBoxGeometry(1, 1, 1, 3, 0.18);
+  const tracked = { left: null, right: null };
+  function trackedHand(side, look) {
+    const skin = new THREE.MeshStandardMaterial({ color: look.skin, roughness: 0.62 }); skin.emissive.setHex(look.skin).multiplyScalar(0.06);
+    const cloth = new THREE.MeshStandardMaterial({ color: look.sleeve, roughness: 0.85 });
+    const g = new THREE.Group(); g.visible = false;
+    const joints = Array.from({ length: 25 }, () => { const m = new THREE.Mesh(sphU, skin); g.add(m); return m; });
+    const bones = BONES.map(() => { const m = new THREE.Mesh(cylU, skin); g.add(m); return m; });
+    const palm = new THREE.Mesh(palmU, skin), sleeve = new THREE.Mesh(cylU, cloth); g.add(palm, sleeve);
+    dolly.add(g);
+    return { g, joints, bones, palm, sleeve, skin, cloth, look, pos: Array.from({ length: 25 }, () => new THREE.Vector3()), rad: new Float32Array(25), seen: 0 };
+  }
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _u = new THREE.Vector3(0, 1, 0), _m4 = new THREE.Matrix4();
+  function drawTracked(frame, ref) {
+    const s = renderer.xr.getSession(); if (!s || !frame || !ref || !frame.getJointPose) return;
+    const id = getHero()?.id || 'gojo', look = LOOKS[id] || LOOKS.gojo;
+    const seen = { left: false, right: false };
+    for (const src of s.inputSources) {
+      const side = src.handedness; if (!src.hand || (side !== 'left' && side !== 'right')) continue;
+      let T = tracked[side];
+      if (T && T.look !== look) { T.g.removeFromParent(); T.skin.dispose(); T.cloth.dispose(); T = tracked[side] = null; }
+      if (!T) T = tracked[side] = trackedHand(side, look);
+      const js = [...src.hand.values()]; let ok = js.length >= 25;
+      for (let i = 0; ok && i < 25; i++) { const jp = frame.getJointPose(js[i], ref); if (!jp) { ok = false; break; } const p = jp.transform.position; T.pos[i].set(p.x, p.y, p.z); T.rad[i] = jp.radius || 0.008; }
+      if (!ok) continue;
+      seen[side] = true;
+      T.joints.forEach((m, i) => { m.position.copy(T.pos[i]); m.scale.setScalar(T.rad[i] * (i === 0 ? 1.6 : 1.05)); m.visible = i !== 5 && i !== 10 && i !== 15 && i !== 20; });
+      BONES.forEach(([a, b], k) => {
+        const m = T.bones[k]; _a.copy(T.pos[b]).sub(T.pos[a]); const len = _a.length();
+        m.position.copy(T.pos[a]).addScaledVector(_a, 0.5); m.quaternion.setFromUnitVectors(_u, _a.normalize());
+        const r = (T.rad[a] + T.rad[b]) * 0.5; m.scale.set(r, len, r);
+      });
+      // الكف: من المعصم لمفاصل الأصابع، عرضه من السبابة للخنصر
+      const W = T.pos[0], mid = T.pos[11];
+      _a.copy(mid).sub(W); const L = _a.length(); _a.normalize();               // قدّام
+      _b.copy(T.pos[21]).sub(T.pos[6]); const Wd = _b.length(); _b.normalize(); // يمين اليد
+      _c.crossVectors(_b, _a).normalize(); _b.crossVectors(_a, _c);             // فوق
+      _m4.makeBasis(_b, _c, _a); T.palm.quaternion.setFromRotationMatrix(_m4);
+      T.palm.position.copy(W).addScaledVector(_a, L * 0.5);
+      T.palm.scale.set(Wd + 0.022, 0.03, L * 1.02);
+      // الكم ورا المعصم
+      T.sleeve.quaternion.setFromUnitVectors(_u, _a);
+      T.sleeve.position.copy(W).addScaledVector(_a, -0.1); T.sleeve.scale.set(0.04, 0.16, 0.04);
+      T.g.visible = true;
+    }
+    for (const side of ['left', 'right']) {
+      if (tracked[side] && !seen[side]) tracked[side].g.visible = false;
+      // يد التحكم المرسومة تختفي لما يدك الحقيقية متتبَّعة
+      for (const g of ctrls) if (g.userData.side === side && g.userData.hand) g.userData.hand.visible = !seen[side];
+    }
+    VRS.tracked = seen.left || seen.right;
+  }
+
   const ctrls = [0, 1].map(i => {
     const g = renderer.xr.getControllerGrip(i);
     g.addEventListener('connected', e => { g.userData.side = e.data.handedness; g.userData.heroId = null; });
@@ -315,7 +396,7 @@ export function initVR(api) {
   VRS.render = () => {
     const hero = getHero();
     const saveP = camera.position.clone(), saveQ = camera.quaternion.clone();
-    const first = !!(G.on && hero); VRS.first = first;
+    const first = !!(G.on && hero) && !window.__watchOn; VRS.first = first; // وقت المشاهدة: نشوف من الكاميرا السينمائية
     if (first) {
       const ht = hero.root.scale.x || 1.8, eye = ht * 0.93;
       const r = hero.root.position;
@@ -328,6 +409,7 @@ export function initVR(api) {
       dolly.quaternion.setFromAxisAngle(up, Math.atan2(-_d.x, -_d.z));
     }
     camera.position.set(0, 0, 0); camera.quaternion.identity();
+    try { drawTracked(renderer.xr.getFrame(), renderer.xr.getReferenceSpace()); } catch (e) {}
     const vis = hero ? hero.root.visible : false;
     if (first) hero.root.visible = false;
     hud.visible = true;
