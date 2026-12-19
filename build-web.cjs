@@ -3,7 +3,7 @@
 // dist-web/vr.html     = نسخة VR (منظور أول) → الرابط: موقعك/vr
 const fs = require('fs'), path = require('path'), es = require('esbuild');
 const read = f => fs.readFileSync(f, 'utf8');
-const OUT = 'dist-web';
+const OUT = process.env.DBG ? 'dist-dbg' : 'dist-web';
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT + '/assets', { recursive: true });
 
@@ -21,7 +21,8 @@ const rep = (a, b) => { if (!code.includes(a)) throw new Error('missing: ' + a.s
 rep('await fetch(CHARS[id].file)', "await fetch(CHARS[id].file.replace(/\\.json$/, '.glb'))");
 rep("const txt = new TextDecoder().decode(await new Blob(chunks).arrayBuffer());\n  const bin = atob(JSON.parse(txt).glb), u8 = new Uint8Array(bin.length);\n  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);",
   'const u8 = new Uint8Array(await new Blob(chunks).arrayBuffer());');
-const js = es.buildSync({ stdin: { contents: code, resolveDir: path.resolve('game/src') }, bundle: true, format: 'esm', write: false, minify: true, target: 'es2022', legalComments: 'none' }).outputFiles[0].text;
+if (process.env.DBG) rep('// ---------- تحكم اليد بالكاميرا ----------', 'window.__dbg = { renderer, scene, camera, composer, G, W, town, get hero() { return hero; }, enterWorld, enterArena };\n// ---------- تحكم اليد بالكاميرا ----------');
+const js = es.buildSync({ stdin: { contents: code, resolveDir: path.resolve('game/src') }, bundle: true, format: 'esm', write: false, minify: !process.env.DBG, target: 'es2022', legalComments: 'none' }).outputFiles[0].text;
 fs.writeFileSync(OUT + '/game.js', '/*' + read('THREE-LICENSE.txt').replace(/\*\//g, '* /') + '*/\n' + js);
 
 const html = read('game/index.html').replace(/<script type="importmap">[\s\S]*?<\/script>\s*<script[^>]*><\/script>/, '<script type="module" src="game.js"></script>');

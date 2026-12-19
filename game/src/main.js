@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { initHandControl } from './handplay.js';
 import { VRS, VR_MODE, initVR } from './vr.js';
+import { initQuality } from './quality.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -62,7 +63,7 @@ const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } ca
 // ---------- المشهد ----------
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
@@ -5831,7 +5832,7 @@ function vFrame(dt){
 
 const _sh = new THREE.Vector3();
 renderer.setAnimationLoop(() => {
-  clock.update(); const dt = Math.min(0.05, clock.getDelta()); T += dt;
+  clock.update(); const rawDt = clock.getDelta(), dt = Math.min(0.05, rawDt); T += dt; window.__q?.frame(rawDt, VRS.on);
   pollPad();if(VRS.on)VRS.update();if(lf.busy||!$('journal').hidden||!doors.hidden){if(VRS.on)VRS.render();return}leafFrame(dt);gateUpdate(dt);
   if (G.on && hero) {
     arenaUpdate(dt);
@@ -5874,7 +5875,8 @@ renderer.setAnimationLoop(() => {
     aura.pts.geometry.attributes.position.needsUpdate = true;
   }
   motes.rotation.y += dt * 0.02;
-  for (const l of lanternLights) l.intensity = G.world||town.on ? 0 : 5 + Math.sin(T * 7 + l.position.x) * 0.6;
+  // الفوانيس تنطفي برا الساحة: نخفيها بدل شدة صفر عشان ما تكلف كرت الشاشة
+  for (const l of lanternLights) { const on = !(G.world||town.on); if (l.visible !== on) l.visible = on; if (on) l.intensity = 5 + Math.sin(T * 7 + l.position.x) * 0.6; }
   // اهتزاز الكاميرا مع الضربات
   G.shake = Math.max(0, G.shake - dt * 2.2);
   const sh = G.shake * G.shake * 0.22;
@@ -5906,6 +5908,8 @@ renderer.setAnimationLoop(() => {
   camera.position.sub(_sh);
 });
 
+// ---------- الجودة التلقائية ----------
+window.__q = initQuality({ renderer, scene, composer, bloom, shadowLight: key, resize, toast, $ });
 // ---------- تحكم اليد بالكاميرا ----------
 window.__hand = initHandControl({ G, $, toast, startAttack, slotTech, startUlt, jump, canAct: () => G.on, onDialog: () => { if (G.world && W.dlg) { nextDlg(); return true; } return false; } });
 if (VR_MODE) window.__vr = initVR({ renderer, scene, camera, G, getHero: () => hero, $, toast, startAttack, slotTech, startUlt, jump, useHeal, interact, nextDlg, W, inWorld: () => G.world });

@@ -20,16 +20,18 @@ export function initVR(api) {
   const btn = document.createElement('button');
   btn.id = 'vrBtn'; btn.textContent = '🥽 ندوّر على نظارة VR…'; btn.disabled = true;
   document.body.appendChild(btn);
+  // دقة النظارة حسب مستوى الجودة (لازم قبل بداية الجلسة)
+  const scale = () => { try { renderer.xr.setFramebufferScaleFactor(window.__q?.vrScale?.() ?? 1); } catch (e) {} };
   const start = s => renderer.xr.setSession(s).catch(e => api.toast('ما قدرنا نبدأ VR: ' + e.message));
   btn.onclick = async () => {
     if (renderer.xr.isPresenting) { renderer.xr.getSession().end(); return; }
-    try { start(await navigator.xr.requestSession('immersive-vr', OPTS)); } catch (e) { api.toast('ما قدرنا نبدأ VR: ' + e.message); }
+    try { scale(); start(await navigator.xr.requestSession('immersive-vr', OPTS)); } catch (e) { api.toast('ما قدرنا نبدأ VR: ' + e.message); }
   };
   if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => {
     btn.disabled = !ok;
     btn.textContent = ok ? '🥽 ادخل VR' : 'افتح الرابط من متصفح نظارة VR (مثل Meta Quest)';
     // متصفح Quest يعرض زر «ادخل VR» بنفسه في شريط المتصفح
-    if (ok && navigator.xr.offerSession) navigator.xr.offerSession('immersive-vr', OPTS).then(start).catch(() => {});
+    if (ok && navigator.xr.offerSession) { scale(); navigator.xr.offerSession('immersive-vr', OPTS).then(start).catch(() => {}); }
   }).catch(() => {});
   else btn.textContent = 'متصفحك ما يدعم VR. افتح الرابط من نظارة VR';
 
