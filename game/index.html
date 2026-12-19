@@ -3,8 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>قرية الورق | عهد المعلّم</title>
-<meta name="claude:search" content="شاشة تخصيص بطل لعبة نينجا بأسلوب الأنمي ثلاثية الأبعاد في المتصفح. تختار بين بطلين أصليين، صقر ورعد، وتغيّر ألوان الملابس والشعر ولون الطاقة والطول وسماكة خطوط الأنمي، وتشوف البطل يتحرك: وقوف ومشي وركض النينجا واليدين ورا وقفز ولكمات وضربة ثقيلة ودوران وتجميع طاقة. وفيها ساحة تدريب قابلة للعب: تتحرك بالبطل وتضرب دمى التدريب بالكومبو وكرة الطاقة، وتحدي الدقيقة لأعلى نقاط. Playable training arena with combos, original elemental techniques (fire pillars, lightning strike, sand tornado, mirage clones), PS5 DualSense controller support, and a duel mode against the rival hero who attacks, blocks, dodges and gets knocked down. Anime ninja character customizer with cel shading and mocap animations. Original open world ninja valley (وادي الصقور) with a village, NPC dialogue, quests, bandit camp mob battles, Storm-style button combos, three villain duels (easy, mid, hard) and a multi-phase boss fight.">
+<title>قرية الورق | الفراغ اللانهائي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@600;700&family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
@@ -272,9 +271,9 @@ body.seated #handChip,body.whirl #handChip{display:none!important}</style></head
   <div id="prompt" hidden></div><button id="talk" hidden>تكلّم</button>
   <div id="loc"></div>
   <div id="pw" hidden></div>
-  <button id="heal" aria-label="شفاء"><span>❤️</span><b id="healN">٥</b><small class="kb">H</small><small class="pd">L1 + L2</small></button>
+  <button id="heal" aria-label="شفاء"><span>❤️</span><b id="healN">٥</b><small class="kb">H</small><small class="pd">↑</small></button>
   <div id="techbar"><div class="en"><i id="enbar"></i></div></div>
-  <div id="help"><div class="kbh"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> حركة • <kbd>Shift</kbd> ركض النينجا • <kbd>Space</kbd> قفز<br><kbd>J</kbd> ضربة • <kbd>K</kbd> ضربة ثقيلة • <kbd>L</kbd> دوران • <kbd>I</kbd> كرة طاقة • نقرة = ضربة<br><kbd>F</kbd> اضغط مطوّل للصد • <kbd>1</kbd>–<kbd>4</kbd> التقنيات • <kbd>5</kbd> النهائية • <kbd>H</kbd> شفاء</div><div class="padh">🎮 يسار: حركة • يمين: كاميرا • <span class="ps x">✕</span> قفز • <span class="ps s">□</span> ضربة • <span class="ps t">△</span> ضربة ثقيلة • <span class="ps o">○</span> دوران<br>R1 صد • R2 ركض النينجا • L2 كرة طاقة • <b>L1 + زر</b> تقنية • Options نزال • Create رجوع</div></div>
+  <div id="help"><div class="kbh"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> حركة • <kbd>Shift</kbd> ركض النينجا • <kbd>Space</kbd> قفز<br><kbd>J</kbd> ضربة • <kbd>K</kbd> ضربة ثقيلة • <kbd>L</kbd> دوران • <kbd>I</kbd> كرة طاقة • نقرة = ضربة<br><kbd>F</kbd> اضغط مطوّل للصد • <kbd>1</kbd>–<kbd>4</kbd> التقنيات • <kbd>5</kbd> النهائية • <kbd>H</kbd> شفاء</div><div class="padh">🎮 يسار: حركة • يمين: كاميرا • <span class="ps x">✕</span> قفز • <span class="ps s">□</span> ضربة • <span class="ps t">△</span> ضربة ثقيلة • <span class="ps o">○</span> دوران<br>R1 صد • R2 أو L3 ركض • L2 انتقال • ↓ طاقة • ← شوريكن • → كوراما • <b>L1 + زر</b> تقنية • Options نزال • Create رجوع</div></div>
   <div id="joy"><i></i></div>
   <div id="pads"><button data-a="blast">طاقة</button><button data-a="flip">دوران</button><button data-a="sprint">ركض</button><button data-a="kick">ضربة ثقيلة</button><button data-a="punch">ضربة</button><button data-a="jump">قفز</button><button data-a="block">صد</button></div>
 </div>
@@ -316,7 +315,7 @@ body.town #homeTown{display:none}
 @media(max-width:900px){#ledger{top:103px;right:6px;max-width:236px;font-size:11px}#ledger button,#toolsL button{font-size:11px;padding:6px}#toolsL{bottom:90px;left:35%}#ledger div{padding:6px}}
 </style>
 <div id="ledger"><div><b id="coinsL"></b><span id="taskL"></span></div><button id="openL">M  الرحلات</button><button id="shopL">P  المتجر</button><button id="moonL">7  مادارا</button></div>
-<button id="nearL"></button><button id="returnL">العودة للقرية</button><div id="toolsL"><button id="travelX">G • L3 انتقال</button><button id="heroX">تبديل البطل</button><button id="starL">Q شوريكن</button><button id="foxL">6 كوراما</button></div>
+<button id="nearL"></button><button id="returnL">العودة للقرية</button><div id="toolsL"><button id="travelX">G • L2 انتقال</button><button id="heroX">تبديل البطل</button><button id="starL">Q شوريكن</button><button id="foxL">6 كوراما</button></div>
 <div id="journal" dir="rtl" hidden><article><h2 id="titleL"></h2><p id="textL"></p><section id="linksL"></section><button id="closeL">إغلاق  ×</button></article></div>
 <style>
 #heroX{display:none}body.town #heroX{display:block}
@@ -334,5 +333,13 @@ body.arena #toolsL{left:auto;right:16px;bottom:69px;flex-wrap:wrap;max-width:410
 #journal small{font-size:12px;margin-top:2px}
 body.missionL #returnL{top:30%}
 @media(min-width:901px) and (max-width:1040px){body.arena #toolsL{max-width:320px}}
-</style></body>
+</style><style>
+#voidHUD{position:fixed;top:22%;left:50%;transform:translateX(-50%);pointer-events:none;text-align:center;color:#e5fbff;font:700 18px Tahoma,Arial;z-index:26;letter-spacing:.2px;text-shadow:0 0 14px #539fff,0 1px 5px #000}
+#voidHUD i{display:block;height:3px;width:190px;margin:8px auto;background:linear-gradient(90deg,#ac7bff,#62ebff);box-shadow:0 0 12px #6785ff;transform-origin:right}
+#seal{position:fixed;bottom:12%;left:50%;transform:translateX(-50%);color:white;text-shadow:0 0 25px #6bd5ff;font:bold clamp(19px,4vw,46px) Tahoma,Arial;display:none;pointer-events:none;z-index:40;white-space:nowrap}
+body.seal #seal{display:block}body.seal #hud,body.seal #toolsL,body.seal #ledger,body.seal #techbar,body.seal #heal,body.seal #returnL,body.seal #nearL,body.seal #toast{visibility:hidden}
+body.void #nearL,body.void #ledger,body.void #townHUD,body.void #upward{visibility:hidden}
+</style>
+<div id="voidHUD" hidden dir="rtl"><b>الفراغ اللانهائي</b><i></i></div><div id="seal">توسيع المجال</div>
+</body>
 </html>
