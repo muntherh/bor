@@ -14,6 +14,9 @@ for (const n of fs.readdirSync('game/assets')) {
 }
 fs.cpSync('game/leaf', OUT + '/leaf', { recursive: true });
 fs.cpSync('game/grove', OUT + '/grove', { recursive: true });
+if (fs.existsSync('game/city')) fs.cpSync('game/city', OUT + '/city', { recursive: true }); // مدينة النيون
+// فك ضغط Draco لمجسم المدينة: من ملفات three نفسها، بدون ما نعتمد على موقع خارجي
+fs.cpSync('node_modules/three/examples/jsm/libs/draco/gltf', OUT + '/draco', { recursive: true });
 for (const n of fs.readdirSync('game')) if (/\.(png|jpg|mp4)$/.test(n)) fs.copyFileSync('game/' + n, OUT + '/' + n);
 
 let code = read('game/src/main.js');

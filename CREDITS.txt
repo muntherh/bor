@@ -13,3 +13,5 @@ Models supplied by the user. Adaptations include conversions from FBX, texture c
 game/leaf/sage.glb {'author': 'itadorisenpai76 (https://sketchfab.com/itadorisenpai76)', 'license': 'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)', 'source': 'https://sketchfab.com/3d-models/jump-force--uchiha-madara---3d-model-by-misakimo-d60bca8d94df482bbea228e59ab3faca', 'title': 'jump_force__uchiha_madara___3d_model_by_misakimo'}
 game/leaf/deku.glb and itachi.glb adapted from uploaded FBX packs, user supplied. Jump Force Madara adapted with texture compression and in-game pose retargeting.
 game/leaf/gojo.glb — Tripo model 5770bf06-560d-4554-9fea-3840598b4fed.glb supplied by the user. Simplified with meshoptimizer. Runtime rig in bindSix.
+
+game/city/neon.glb and neon-lite.glb {'author': 'mortalityrexotable (https://sketchfab.com/mortalityrexotable)', 'license': 'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)', 'source': 'https://sketchfab.com/3d-models/cyberpunk-city-3f24e5c5bf924f46b30d9a392afa9624', 'title': 'Cyberpunk City'} — supplied by the user, compressed (Draco, WebP) and the lite copy simplified for phones and Quest.
