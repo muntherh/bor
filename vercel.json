@@ -3,6 +3,6 @@
   "outputDirectory": "dist-web",
   "cleanUrls": true,
   "headers": [
-    { "source": "/(.*)\\.(glb|png)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] }
+    { "source": "/(.*)\\.(glb|png|jpg|mp4)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] }
   ]
 }

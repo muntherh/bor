@@ -14,7 +14,7 @@ for (const n of fs.readdirSync('game/assets')) {
 }
 fs.cpSync('game/leaf', OUT + '/leaf', { recursive: true });
 fs.cpSync('game/grove', OUT + '/grove', { recursive: true });
-for (const n of fs.readdirSync('game')) if (n.endsWith('.png')) fs.copyFileSync('game/' + n, OUT + '/' + n);
+for (const n of fs.readdirSync('game')) if (/\.(png|jpg|mp4)$/.test(n)) fs.copyFileSync('game/' + n, OUT + '/' + n);
 
 let code = read('game/src/main.js');
 const rep = (a, b) => { if (!code.includes(a)) throw new Error('missing: ' + a.slice(0, 60)); code = code.replace(a, b); };
@@ -36,7 +36,7 @@ fs.writeFileSync(OUT + '/vr.html', html
 fs.copyFileSync('CREDITS.txt', OUT + '/CREDITS.txt');
 fs.writeFileSync(OUT + '/vercel.json', JSON.stringify({
   cleanUrls: true,
-  headers: [{ source: '/(.*)\\.(glb|png)', headers: [{ key: 'Cache-Control', value: 'public, max-age=604800' }] }],
+  headers: [{ source: '/(.*)\\.(glb|png|jpg|mp4)', headers: [{ key: 'Cache-Control', value: 'public, max-age=604800' }] }],
 }, null, 2));
 let total = 0; const walk = d => { for (const n of fs.readdirSync(d)) { const f = d + '/' + n; fs.statSync(f).isDirectory() ? walk(f) : (total += fs.statSync(f).size); } }; walk(OUT);
 console.log(OUT, (total / 1e6).toFixed(1) + 'MB');
