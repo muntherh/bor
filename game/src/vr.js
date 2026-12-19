@@ -265,7 +265,7 @@ export function initVR(api) {
     if (!renderer.xr.isPresenting) return;
     const s = renderer.xr.getSession(); if (!s) return;
     let L = null, R = null;
-    for (const src of s.inputSources) { if (!src.gamepad) continue; if (src.handedness === 'left') L = src; else if (src.handedness === 'right') R = src; }
+    for (const src of s.inputSources) { if (!src.gamepad) continue; if (src.hand && window.__storm?.vrHands) continue; /* اليدين بدون يد تحكم: لقبضة العاصفة */ if (src.handedness === 'left') L = src; else if (src.handedness === 'right') R = src; }
     const pressed = src => (src ? src.gamepad.buttons.map(b => !!(b && (b.pressed || b.value > 0.5))) : []);
     const ln = pressed(L), rn = pressed(R);
     const ld = i => ln[i] && !V.prev.left[i], rd = i => rn[i] && !V.prev.right[i];
@@ -332,6 +332,7 @@ export function initVR(api) {
     if (first) hero.root.visible = false;
     hud.visible = true;
     renderer.render(scene, camera);
+    (VRS.rig ||= new THREE.Matrix4()).copy(dolly.matrixWorld); // مكان الرأس في العالم (لقبضة العاصفة)
     readHands();
     hud.visible = false;
     if (hero) hero.root.visible = vis;

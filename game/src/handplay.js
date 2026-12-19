@@ -63,6 +63,8 @@ export function initHandControl(api) {
   }
 
   function frame(L, t = now()) {
+    // وضع قبضة العاصفة: الإشارات تروح للقوى بدل الضرب
+    const storm = api.storm?.(); if (storm?.on) { G.blockHeld = false; storm.handFrame(L, t); return; }
     // تنعيم بسيط
     if (!H.sm) H.sm = L.map(p => ({ ...p }));
     else for (let i = 0; i < 21; i++) { const a = H.sm[i], b = L[i]; a.x += (b.x - a.x) * 0.6; a.y += (b.y - a.y) * 0.6; a.z += (b.z - a.z) * 0.6; }
@@ -100,7 +102,7 @@ export function initHandControl(api) {
     let r; try { r = H.hl.detectForVideo(video, performance.now()); } catch (e) { return; }
     const L = r.landmarks && r.landmarks[0];
     if (L) { H.lost = 0; frame(L); }
-    else if (++H.lost > 4) { H.sm = null; H.hist.length = 0; if (H.stable !== 'none') { H.stable = H.cand = 'none'; say(POSE_AR.none); } G.blockHeld = false; }
+    else if (++H.lost > 4) { api.storm?.()?.handLost(); H.sm = null; H.hist.length = 0; if (H.stable !== 'none') { H.stable = H.cand = 'none'; say(POSE_AR.none); } G.blockHeld = false; }
   }
   requestAnimationFrame(loop);
   return { start, stop, get on() { return H.on; }, frame, H };

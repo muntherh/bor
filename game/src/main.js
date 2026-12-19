@@ -1,7 +1,8 @@
 // عشيرة الحجر: شاشة تخصيص البطل (أبطال أصليين من Tripo + حركات mocap + رسم أنمي)
 import * as THREE from 'three';
 import { initHandControl } from './handplay.js';
-import { VRS, VR_MODE, initVR } from './vr.js';
+import { VRS, VR_MODE, LOW_VR, initVR } from './vr.js';
+import { initStorm } from './storm.js';
 import { initQuality } from './quality.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -4869,7 +4870,7 @@ function buildTown(){
  tree(-5.6,7.68,8.82);scatterTrees(group,woods.town)
  const mat=new THREE.MeshLambertMaterial()
  for(let [g,ls] of batches){
-  const m=new THREE.InstancedMesh(g,mat,ls.length)
+  const m=new THREE.InstancedMesh(g,mat,ls.length);m.userData.city=1
   ls.forEach(([matrix,c],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,c)})
   m.receiveShadow=true;m.castShadow=true;m.computeBoundingSphere();group.add(m)
  }
@@ -5184,7 +5185,7 @@ function initLeaf(group){
  }
  let facades=lf.facades=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({map:mesh.material.map,side:2}),houses.length)
  houses.forEach(([x,z,w,r],i)=>facades.setMatrixAt(i,new THREE.Matrix4().compose(xyz(x,0,z),new THREE.Quaternion().setFromAxisAngle(xyz(0,1,0),r),xyz(w/width,w/width,w/width))))
- facades.castShadow=facades.receiveShadow=true;facades.frustumCulled=false;group.add(facades)
+ facades.castShadow=facades.receiveShadow=true;facades.frustumCulled=false;facades.userData.city=facades.userData.house=1;group.add(facades)
  })
 }
 function leafHUD(){
@@ -5833,7 +5834,7 @@ function vFrame(dt){
 const _sh = new THREE.Vector3();
 renderer.setAnimationLoop(() => {
   clock.update(); const rawDt = clock.getDelta(), dt = Math.min(0.05, rawDt); T += dt; window.__q?.frame(rawDt, VRS.on);
-  pollPad();if(VRS.on)VRS.update();if(lf.busy||!$('journal').hidden||!doors.hidden){if(VRS.on)VRS.render();return}leafFrame(dt);gateUpdate(dt);
+  pollPad();if(VRS.on)VRS.update();if(lf.busy||!$('journal').hidden||!doors.hidden){if(VRS.on)VRS.render();return}leafFrame(dt);gateUpdate(dt);window.__storm?.update(dt);
   if (G.on && hero) {
     arenaUpdate(dt);
     controls.update();
@@ -5911,7 +5912,12 @@ renderer.setAnimationLoop(() => {
 // ---------- الجودة التلقائية ----------
 window.__q = initQuality({ renderer, scene, composer, bloom, shadowLight: key, resize, toast, $ });
 // ---------- تحكم اليد بالكاميرا ----------
-window.__hand = initHandControl({ G, $, toast, startAttack, slotTech, startUlt, jump, canAct: () => G.on, onDialog: () => { if (G.world && W.dlg) { nextDlg(); return true; } return false; } });
+window.__hand = initHandControl({ G, $, toast, startAttack, slotTech, startUlt, jump, canAct: () => G.on, storm: () => window.__storm, onDialog: () => { if (G.world && W.dlg) { nextDlg(); return true; } return false; } });
+// قبضة العاصفة: إشارات اليد تكسّر القرية (بالكاميرا أو يدين الـVR)
+window.__storm = initStorm({ scene, camera, renderer, G, $, toast, low: LOW_VR, getHero: () => hero, heroId: () => S.hero, heroName: () => HEROES[S.hero]?.name || '',
+  handOn: () => !!window.__hand?.on, vrRig: () => VRS.rig, floor: (x, z) => town.on ? townFloor(x, z) : G.pos.y,
+  cityParts: () => { if (!town.on) return []; const a = []; for (const o of town.g.children) if (o.userData.city) a.push(o); return a; },
+  anim: k => { try { if (G.on && hero && !G.atk) startAttack(k); } catch (e) {} } });
 if (VR_MODE) window.__vr = initVR({ renderer, scene, camera, G, getHero: () => hero, $, toast, startAttack, slotTech, startUlt, jump, useHeal, interact, nextDlg, W, inWorld: () => G.world,
   travel: () => mapBook(), shadowLight: key, heroPanel: () => $('heroX').click(),
   talkTown: () => { if (town.on && !G.world && lf.near) { visit(lf.near); return true; } return false; },
