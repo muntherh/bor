@@ -1,0 +1,11 @@
+const fs=require('fs'),es=require('esbuild'),read=x=>fs.readFileSync(x,'utf8');
+let assets={};for(let n of fs.readdirSync('game/assets'))assets['assets/'+n]=JSON.parse(read('game/assets/'+n)).glb;
+const trees={};for(const n of fs.readdirSync('game/grove'))trees[n.slice(0,2)]='data:model/gltf-binary;base64,'+fs.readFileSync('game/grove/'+n).toString('base64');
+const extra={};for(let n of fs.readdirSync('game/leaf'))extra[n.slice(0,-4)]='data:model/gltf-binary;base64,'+fs.readFileSync('game/leaf/'+n).toString('base64');let code=read('game/src/main.js').replace('horizon.png','data:image/png;base64,'+fs.readFileSync('game/horizon.png').toString('base64')).replace('ridge.png','data:image/png;base64,'+fs.readFileSync('game/ridge.png').toString('base64')).replace('moon.png','data:image/png;base64,'+fs.readFileSync('game/moon.png').toString('base64')).replace('sky.png','data:image/png;base64,'+fs.readFileSync('game/sky.png').toString('base64')).replace('await fetch(CHARS[id].file)',"new Response(JSON.stringify({glb:ASSETS[CHARS[id].file]}))")
+const bundle=es.buildSync({stdin:{contents:code,resolveDir:require('path').resolve('game/src')},bundle:true,format:'esm',write:false,minify:true,target:'es2022'}).outputFiles[0].text;
+fs.writeFileSync('Leaf-Apex.html',read('game/index.html').replace('<head>','<head><!--'+read('THREE-LICENSE.txt')+'-->').replace(/<link[^>]+>/g,'').replace(/<script type="importmap">[\s\S]*?<\/script>\s*<script[^>]*><\/script>/,()=>'<script type="module">const EXTRA='+JSON.stringify(extra)+';const TREES='+JSON.stringify(trees)+';const ASSETS='+JSON.stringify(assets)+';'+bundle.replace(/<\/script/ig,'<\\/script')+'</script>'))
+
+// ملفات تتبع اليد (MediaPipe) مضمنة في نفس الملف
+{const W='node_modules/@mediapipe/tasks-vision/wasm/',b=f=>fs.readFileSync(f).toString('base64');let h=read('Leaf-Apex.html');
+h=h.replace('</body>',()=>'<script type="application/octet-stream" id="mp-loader">'+b(W+'vision_wasm_internal.js')+'</script><script type="application/octet-stream" id="mp-wasm">'+b(W+'vision_wasm_internal.wasm')+'</script><script type="application/octet-stream" id="mp-model">'+b('game/hand_landmarker.task')+'</script></body>');
+fs.writeFileSync('Leaf-Apex.html',h)}

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>قرية الورق | عهد المعلّم</title>
+<meta name="claude:search" content="شاشة تخصيص بطل لعبة نينجا بأسلوب الأنمي ثلاثية الأبعاد في المتصفح. تختار بين بطلين أصليين، صقر ورعد، وتغيّر ألوان الملابس والشعر ولون الطاقة والطول وسماكة خطوط الأنمي، وتشوف البطل يتحرك: وقوف ومشي وركض النينجا واليدين ورا وقفز ولكمات وضربة ثقيلة ودوران وتجميع طاقة. وفيها ساحة تدريب قابلة للعب: تتحرك بالبطل وتضرب دمى التدريب بالكومبو وكرة الطاقة، وتحدي الدقيقة لأعلى نقاط. Playable training arena with combos, original elemental techniques (fire pillars, lightning strike, sand tornado, mirage clones), PS5 DualSense controller support, and a duel mode against the rival hero who attacks, blocks, dodges and gets knocked down. Anime ninja character customizer with cel shading and mocap animations. Original open world ninja valley (وادي الصقور) with a village, NPC dialogue, quests, bandit camp mob battles, Storm-style button combos, three villain duels (easy, mid, hard) and a multi-phase boss fight.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@600;700&family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#120c1c;--ink:#f6efe4;--panel:rgba(18,12,28,.82);--line:rgba(255,220,170,.16);--gold:#f2b84b;--acc:#e0483e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Tajawal,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#title{position:fixed;top:18px;right:22px;pointer-events:none;text-shadow:0 2px 18px rgba(0,0,0,.6)}
+#title h1{margin:0;font:700 clamp(40px,6vw,64px)/1.05 "Reem Kufi",Tajawal,sans-serif;color:var(--gold)}
+#title p{margin:4px 0 0;font-size:16px;color:#e9dccb}
+#panel{position:fixed;top:16px;left:16px;bottom:16px;width:340px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;overflow-y:auto;backdrop-filter:blur(10px)}
+#panel h2{font:700 15px Tajawal;color:#cdbfae;margin:16px 0 8px}
+#panel h2:first-child{margin-top:0}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.heroes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hero{border:2px solid var(--line);border-radius:12px;padding:10px;text-align:right;background:rgba(255,255,255,.04);min-height:44px}
+.hero b{display:block;font:700 22px "Reem Kufi",Tajawal}.hero i{font-style:normal;font-size:13px;color:#cdbfae}
+.hero.on{border-color:var(--gold);background:rgba(242,184,75,.12)}
+.mv{min-height:44px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:14px;font-weight:700;padding:6px 4px}
+.mv.on{background:var(--gold);color:#1d1206;border-color:var(--gold)}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+.row label{flex:1 1 100%;font-size:14px;color:#e9dccb}
+.sw{width:32px;height:32px;border-radius:50%;border:2px solid rgba(255,255,255,.25)}
+.sw.on{border-color:#fff;box-shadow:0 0 0 2px var(--gold)}
+input[type=color]{width:40px;height:34px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px}
+input[type=range]{width:100%;accent-color:var(--gold);height:28px}
+input[type=text]{width:100%;font:700 18px Tajawal;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink)}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:16px}
+.btn{min-height:46px;border-radius:12px;background:var(--gold);color:#1d1206;font-weight:800}
+.btn.alt{background:rgba(255,255,255,.08);color:var(--ink);border:1px solid var(--line)}
+#toast{position:fixed;bottom:22px;right:50%;transform:translateX(50%);background:var(--panel);border:1px solid var(--line);padding:10px 18px;border-radius:12px;opacity:0;transition:.3s;pointer-events:none}
+#toast.show{opacity:1}
+#boot{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:9;text-align:center}
+#boot b{font:700 34px "Reem Kufi",Tajawal;color:var(--gold);display:block}
+#bar{width:240px;height:6px;border-radius:3px;background:rgba(255,255,255,.1);margin:14px auto 6px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+#hint{position:fixed;bottom:18px;right:22px;font-size:13px;color:#cdbfae;pointer-events:none}
+#enter{width:100%;margin-top:10px;min-height:52px;font-size:17px;background:linear-gradient(90deg,#f2b84b,#e0703e)}
+#hud{display:none}
+body.arena #panel,body.arena #hint{display:none}
+body.arena #hud{display:block}
+body.arena #title h1{font-size:clamp(26px,3.4vw,36px)}
+#hud .top{position:fixed;top:14px;left:14px;display:flex;gap:8px;z-index:3}
+#hud .hb{min-height:44px;padding:0 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-weight:800}
+#hud .hb.gold{background:var(--gold);color:#1d1206;border-color:var(--gold)}
+#scoreBox{position:fixed;top:104px;right:22px;text-align:left;pointer-events:none}
+#scoreBox small{display:block;color:#cdbfae;font-size:13px;text-align:right}
+#score{font:700 34px "Reem Kufi",Tajawal;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+#timer{position:fixed;top:12px;left:50%;transform:translateX(-50%);font:700 46px "Reem Kufi",Tajawal;color:#fff;text-shadow:0 2px 16px rgba(0,0,0,.7);pointer-events:none}
+#combo{paint-order:stroke fill;position:fixed;top:34%;right:5%;text-align:center;pointer-events:none;transform:rotate(-6deg)}
+#comboN{display:block;font:700 72px/1 "Reem Kufi",Tajawal;color:var(--gold);-webkit-text-stroke:2px #1a0d08;text-shadow:0 4px 0 #1a0d08}
+#combo i{font-style:normal;font:800 20px Tajawal;color:#fff;-webkit-text-stroke:1px #1a0d08}
+#comboM{display:block;font:800 18px Tajawal;color:#ffe1a6}
+#combo.pop{animation:pop .22s ease-out}
+@keyframes pop{0%{transform:rotate(-6deg) scale(1.35)}100%{transform:rotate(-6deg) scale(1)}}
+.dmg{paint-order:stroke fill;position:fixed;left:0;top:0;font:800 24px "Reem Kufi",Tajawal;color:#fff;-webkit-text-stroke:1.5px #1a0d08;pointer-events:none;white-space:nowrap;z-index:2}
+.dmg.big{font-size:34px;color:var(--gold)}
+#help{position:fixed;bottom:16px;right:22px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px;line-height:1.9;color:#e9dccb;pointer-events:none}
+#help kbd{display:inline-block;min-width:22px;text-align:center;padding:0 5px;border-radius:5px;background:rgba(255,255,255,.12);font:700 12px/20px system-ui;color:#fff;direction:ltr}
+#joy,#pads{display:none}
+#joy{position:fixed;left:22px;bottom:26px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2);touch-action:none}
+#joy i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(242,184,75,.85)}
+#pads{position:fixed;right:14px;bottom:18px;grid-template-columns:repeat(3,64px);gap:8px;touch-action:none}
+#pads button{width:64px;height:64px;border-radius:50%;background:rgba(18,12,28,.75);border:2px solid var(--line);font-weight:800;font-size:14px;touch-action:none}
+#pads button.on{background:var(--gold);color:#1d1206}
+#pads [data-a=blast]{border-color:#5fd4ff}
+#res{position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,6,16,.6);z-index:5}
+#res[hidden]{display:none}
+#res .card{background:#1b1226;border:1px solid var(--line);border-radius:18px;padding:22px 26px;text-align:center;min-width:280px}
+#res h3{margin:0 0 10px;font:700 28px "Reem Kufi",Tajawal;color:var(--gold)}
+#res .big{font:700 54px "Reem Kufi",Tajawal}
+#res p{margin:6px 0;color:#e9dccb}
+#resRec{color:#6dff9e;font-weight:800}
+#res .acts{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(pointer:coarse),(max-width:760px){body.arena #joy{display:block}body.arena #pads{display:grid}body.arena #help{display:none}#scoreBox{top:70px}}
+#techbar{position:fixed;bottom:16px;left:22px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.2fr);gap:8px;width:min(540px,calc(100% - 450px));min-width:330px;z-index:2}
+#techbar .en{grid-column:1/-1;height:9px;border-radius:5px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.25);overflow:hidden}
+#techbar .en i{display:block;height:100%;width:60%;background:linear-gradient(90deg,#5fd4ff,#b78cff,#ffb347);transition:width .15s}
+.tb{position:relative;min-height:74px;border-radius:12px;background:rgba(18,12,28,.82);border:2px solid var(--c);padding:6px 4px 4px;display:flex;flex-direction:column;align-items:center;gap:0;touch-action:none}
+.tb .ic{font-size:22px;line-height:1.1}.tb b{font:800 14px Tajawal;color:var(--c)}.tb i{font-style:normal;font-size:11px;color:#e9dccb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tb small{position:absolute;top:3px;left:5px;font:700 11px system-ui;color:#cdbfae;direction:ltr}.tb .pd{display:none}
+body.pad .tb .kb{display:none}body.pad .tb i{display:none}body.pad .tb .pd{display:block;position:static;font-size:12px;color:#fff;margin-top:1px}
+.tb em{position:absolute;top:3px;right:6px;font-style:normal;font-size:11px;color:#cdbfae}
+.tb.dim{opacity:.45;filter:saturate(.4)}
+.tb::after{content:'';position:absolute;inset:0;border-radius:10px;pointer-events:none;background:conic-gradient(rgba(0,0,0,.72) calc(var(--cd,0)*1turn),transparent 0)}
+.tb .cdn{position:absolute;inset:0;display:grid;place-items:center;font:900 22px Tajawal;color:#fff;text-shadow:0 2px 6px #000;z-index:1;pointer-events:none}
+.tb.cool.dim{opacity:.85;filter:none}
+.tb.empty{border-style:dashed;opacity:.6}
+.tb.ult{background:radial-gradient(circle at 50% 40%,rgba(40,90,140,.6),rgba(12,10,24,.9));overflow:hidden}
+.tb.ult::after{background:conic-gradient(rgba(127,224,255,.28) calc(var(--u,0)*1turn),rgba(0,0,0,.45) 0);mix-blend-mode:screen}
+.tb.ult .up{color:#bff0ff;font-weight:800}
+.tb.ult.ready{animation:ultR 1.1s ease-in-out infinite;border-color:#fff}@keyframes ultR{50%{box-shadow:0 0 22px #7fe0ff,inset 0 0 18px rgba(127,224,255,.5)}}
+#heal{position:fixed;bottom:112px;left:22px;z-index:2;width:64px;height:64px;border-radius:50%;border:2px solid #6dff9e;background:rgba(10,30,18,.8);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;cursor:pointer;font:inherit}
+#heal span{font-size:20px;line-height:1}#heal b{font:900 16px Tajawal;color:#6dff9e}#heal small{position:absolute;top:-16px;font:700 11px system-ui;color:#cdbfae;white-space:nowrap}#heal .pd{display:none}body.pad #heal .kb{display:none}body.pad #heal .pd{display:block}
+#heal.dim{opacity:.4;filter:grayscale(1)}#heal.go{animation:tgo .5s ease-out}
+body:not(.arena) #heal{display:none}
+#pw{position:fixed;bottom:126px;left:100px;z-index:2;padding:5px 12px;border-radius:10px;background:rgba(10,14,30,.75);border:1px solid #58c8ff;color:#dff6ff;font:800 15px Tajawal;direction:rtl}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ld{position:relative;text-align:right;padding:7px 8px 6px;border-radius:10px;background:rgba(255,255,255,.04);border:1.5px solid rgba(255,255,255,.12);color:#eee;font:inherit;cursor:pointer;display:flex;flex-direction:column;gap:1px}
+.ld .ic{position:absolute;left:7px;top:6px;font-size:18px}.ld b{font:800 13px Tajawal;color:var(--c)}.ld small{font-size:10.5px;color:#b9aec2}
+.ld .ds{font-size:10.5px;color:#d9cfe0;line-height:1.35;margin-top:2px}
+.ld.on{border-color:var(--c);background:rgba(88,200,255,.1);box-shadow:inset 0 0 0 1px var(--c)}
+.ld em{position:absolute;left:30px;top:5px;font-style:normal;font:900 12px Tajawal;background:var(--c);color:#0b0b14;border-radius:6px;padding:0 6px}
+.ld.ultc{grid-column:1/-1;cursor:default;border-color:var(--c);background:rgba(127,224,255,.07)}
+.tb.go{animation:tgo .4s ease-out}@keyframes tgo{0%{transform:scale(1.15);box-shadow:0 0 24px var(--c)}100%{transform:scale(1)}}
+.tb.no{animation:tno .3s}@keyframes tno{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+#flash{position:fixed;inset:0;background:#eaf6ff;opacity:0;pointer-events:none;z-index:3}#flash.on{animation:fl .35s ease-out}@keyframes fl{0%{opacity:.85}100%{opacity:0}}
+.dmg.tech{font-size:28px;color:#fff3cf;-webkit-text-stroke:1px #2a1606;text-shadow:0 0 10px #ffb347,0 0 22px #ff7a2a}.dmg.tech.r{color:#ffd9d0;text-shadow:0 0 10px #ff5a3c,0 0 22px #c0203a}
+#help .padh{display:none}body.pad #help .kbh{display:none}body.pad #help .padh{display:block}
+body.pad #joy,body.pad #pads{display:none!important}
+.ps{display:inline-block;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.12);text-align:center;font:700 13px/20px system-ui}
+.ps.x{color:#7fb2ff}.ps.o{color:#ff6b6b}.ps.s{color:#ff8fd6}.ps.t{color:#6dffb0}
+@media(pointer:coarse),(max-width:760px){#techbar{top:auto;bottom:238px;right:10px;left:auto;transform:none;width:330px;min-width:0}#pw{bottom:322px;left:auto;right:84px}#heal{bottom:318px;left:auto;right:10px}.tb{min-height:58px}.tb i{display:none}.tb small{display:none}}
+#bars,#diff,#cdown,#hurt{display:none}
+body.duel #bars{display:grid}body.duel #diff{display:inline-block}body.duel #scoreBox,body.duel #chal,body.duel #timer{display:none}
+#bars{position:fixed;top:70px;left:50%;transform:translateX(-50%);width:min(760px,calc(100% - 28px));grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;pointer-events:none;z-index:2}
+#bars .side b{display:block;font:700 20px "Reem Kufi",Tajawal;text-shadow:0 2px 10px rgba(0,0,0,.7)}
+#bars .hp{height:16px;border-radius:9px;background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.25);overflow:hidden}
+#bars .hp i{display:block;height:100%;width:100%;transition:width .18s}
+#pbar{background:linear-gradient(90deg,#f2b84b,#6dff9e)}
+#rbar{background:linear-gradient(90deg,#ff5a3c,#ffb347);margin-right:auto}
+#bars .r{text-align:left}#bars .r b{color:#ff8a6a}#bars .p b{color:var(--gold)}
+#bars .vs{font:700 26px "Reem Kufi",Tajawal;color:#fff;text-shadow:0 2px 10px #000}
+#rbar{float:left}
+#cdown{position:fixed;top:38%;left:50%;transform:translate(-50%,-50%);font:700 110px/1 "Reem Kufi",Tajawal;color:#fff;-webkit-text-stroke:3px #1a0d08;text-shadow:0 6px 0 #1a0d08;pointer-events:none;z-index:4}
+body.duel #cdown:not([hidden]){display:block}
+#cdown.pop{animation:cd .5s ease-out}@keyframes cd{0%{transform:translate(-50%,-50%) scale(1.8);opacity:0}100%{transform:translate(-50%,-50%) scale(1);opacity:1}}
+#hurt{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 120px rgba(255,40,30,.75);opacity:0;z-index:1}
+body.duel #hurt{display:block}#hurt.on{animation:hurt .45s ease-out}@keyframes hurt{0%{opacity:1}100%{opacity:0}}
+.dmg.blk{color:#9fd8ff}.dmg.hurt{color:#ff6a5a}
+#dres{position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,6,16,.55);z-index:5}#dres[hidden]{display:none}
+#dres .card{background:#1b1226;border:1px solid var(--line);border-radius:18px;padding:22px 26px;text-align:center;min-width:280px;max-width:92vw}
+#dres h3{margin:0 0 8px;font:700 34px "Reem Kufi",Tajawal;color:var(--gold)}#dres p{color:#e9dccb;margin:6px 0}
+#dres .acts{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.duel #pads [data-a=blast]{border-color:#5fd4ff}
+#pads [data-a=block]{border-color:#9fd8ff}
+@media(max-width:760px){#bars{top:72px}#bars .side b{font-size:16px}#cdown{font-size:84px}}
+@media(max-width:760px){body.arena #title{display:none}#hud .hb{padding:0 10px;font-size:14px}}
+@media(max-width:760px){
+  #panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:44vh;padding:12px}
+  #title{top:10px;right:14px}#title p{font-size:14px}#hint{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ---- العالم المفتوح ---- */
+#world{width:100%;margin-top:8px;min-height:52px;font-size:17px;background:linear-gradient(90deg,#4bb8a2,#3e7fe0);color:#08131c}
+#toWorld,#cmbBtn{display:none}body.arena:not(.world) #toWorld{display:inline-block}body.world #cmbBtn{display:inline-block}
+#wq,#compass,#minimap,#prompt,#talk,#loc{display:none}
+body.world #scoreBox,body.world #chal,body.world #duel,body.world #help,body.world #timer{display:none!important}
+body.world #title{display:none}body.world #bars{display:grid}body.world #hurt{display:block}
+body.world:not(.duel) #bars{width:300px;left:auto;right:16px;transform:none;grid-template-columns:1fr}
+body.world:not(.duel) #bars .vs,body.world:not(.duel) #bars .r{display:none}
+body.world #wq{display:block}body.world.duel #wq{display:none}
+#wq{position:fixed;top:122px;right:16px;width:300px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 14px;pointer-events:none}
+#wq b{display:block;font:700 16px "Reem Kufi",Tajawal;color:var(--gold)}#wq span{font-size:14px;color:#eee2d0;line-height:1.6}
+body.world #minimap{display:block;position:fixed;top:70px;left:16px;width:160px;height:160px;border-radius:50%;box-shadow:0 4px 20px rgba(0,0,0,.5);pointer-events:none}
+body.world #compass:not([hidden]){display:flex}body.world.duel #compass{display:none}
+#compass{position:fixed;top:70px;left:50%;transform:translateX(-50%);align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:4px 14px 4px 10px;pointer-events:none}
+#cArrow{display:inline-block;font-style:normal;color:var(--gold);font-size:18px;transition:transform .1s linear}#cDist{font-weight:800;font-size:14px}
+body.world #prompt:not([hidden]){display:block}#talk{display:none!important}
+#prompt{position:fixed;bottom:130px;left:50%;transform:translateX(-50%);background:rgba(18,12,28,.88);border:2px solid var(--gold);border-radius:14px;padding:10px 20px;font-weight:800;font-size:16px;z-index:3;cursor:pointer;animation:pin .25s ease-out}
+@keyframes pin{0%{transform:translate(-50%,8px);opacity:0}100%{transform:translate(-50%,0);opacity:1}}
+body.world #loc{display:block}
+#loc{position:fixed;top:24%;left:50%;transform:translateX(-50%);font:700 30px "Reem Kufi",Tajawal;color:#fff3d8;text-shadow:0 2px 18px rgba(0,0,0,.8);opacity:0;pointer-events:none;letter-spacing:1px}
+#loc.on{animation:loc 2.6s ease-out}@keyframes loc{0%{opacity:0;transform:translate(-50%,10px)}15%,70%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+#dlg{position:fixed;bottom:110px;left:50%;transform:translateX(-50%);width:min(720px,94vw);background:rgba(14,9,22,.92);border:2px solid var(--line);border-top:3px solid var(--gold);border-radius:16px;padding:14px 20px 10px;z-index:6;cursor:pointer}
+#dlg b{font:700 20px "Reem Kufi",Tajawal;color:var(--gold)}#dlg p{margin:6px 0 4px;font-size:18px;line-height:1.7}#dlg small{display:block;text-align:left;color:#cdbfae;font-size:12px}
+#banner{position:fixed;top:30%;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;z-index:5;width:94vw}
+#banner b{display:block;font:700 clamp(30px,5vw,52px)/1.2 "Reem Kufi",Tajawal;color:#fff3d8;text-shadow:0 3px 22px rgba(0,0,0,.85),0 0 30px rgba(242,184,75,.45)}
+#banner span{display:block;margin-top:6px;font-size:18px;font-weight:700;color:#f0e2cc;text-shadow:0 2px 10px #000}
+#banner.red b{color:#ffcfc2;text-shadow:0 3px 22px rgba(0,0,0,.85),0 0 30px rgba(255,80,50,.55)}#banner.gold b{color:var(--gold)}
+#banner.on{animation:ban 3.6s ease-out forwards}@keyframes ban{0%{opacity:0;transform:translate(-50%,0) scale(1.15)}10%,75%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0}}
+#vcard{position:fixed;left:8%;bottom:20%;z-index:5;pointer-events:none;animation:vc .6s ease-out}
+#vcard small{display:block;font-weight:800;color:#ffb0a0;font-size:16px}#vcard b{display:block;font:700 clamp(46px,8vw,86px)/1 "Reem Kufi",Tajawal;color:#fff;text-shadow:0 4px 26px #000,0 0 40px rgba(255,90,60,.6)}
+#vcard span{display:block;font-size:20px;color:#f0dcc8;border-top:2px solid #ff6a4a;padding-top:6px;margin-top:8px}
+#vcard.boss b{font-size:clamp(56px,10vw,110px);color:#ffd9b0}@keyframes vc{0%{opacity:0;transform:translateX(-40px)}100%{opacity:1;transform:none}}
+#phase{display:block;font-size:13px;font-weight:800;color:#ffb08a;min-height:18px}
+#cmb{position:fixed;inset:0;display:grid;place-items:center;background:rgba(6,3,10,.55);z-index:7}
+#cmb[hidden]{display:none}
+#cmb .card{width:min(560px,94vw);max-height:86vh;overflow:auto;background:rgba(18,12,28,.95);border:1px solid var(--line);border-radius:18px;padding:18px}
+#cmb h3{margin:0 0 10px;font:700 24px "Reem Kufi",Tajawal;color:var(--gold)}
+.cr{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;padding:8px 0;border-bottom:1px solid var(--line);align-items:center}
+.cr .seq{grid-row:span 2;direction:ltr;display:flex;gap:4px}.cr b{font-size:16px}.cr i{font-style:normal;font-size:13px;color:#cdbfae}
+.cr kbd,#cmb kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.12);font:700 13px system-ui;text-align:center}
+#cmb .acts{grid-template-columns:repeat(2,minmax(0,1fr))}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .6s;z-index:8}#fade.on{opacity:1}
+#wload{position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,6,16,.85);z-index:9;text-align:center}#wload[hidden]{display:none}
+#wload b{display:block;font:700 30px "Reem Kufi",Tajawal;color:var(--gold)}
+@media(max-width:760px){
+  body.world #minimap{width:104px;height:104px;top:64px;left:8px}
+  #wq{top:auto;bottom:auto;top:64px;right:8px;width:min(230px,calc(100% - 126px));padding:6px 10px}#wq b{font-size:14px}#wq span{font-size:12px}
+  body.world:not(.duel) #bars{top:auto;bottom:8px;left:50%;right:auto;transform:translateX(-50%);width:44%}
+  body.world:not(.duel) #bars .side b{display:none}
+  #compass{top:172px}
+  #prompt{bottom:auto;top:46%;font-size:15px}
+  #dlg{bottom:auto;top:30%}#dlg p{font-size:16px}
+  #vcard{left:4%;bottom:auto;top:20%}
+}
+</style>
+<style>
+#gOpen{display:none}body.world #gOpen{display:block;color:#80f9ff;border-color:#52dfe0}.heroes{grid-template-columns:repeat(3,1fr)}.hero{padding:9px 4px}.hero i{font-size:11px}
+#doors{position:fixed;inset:0;background:#081027b8;display:grid;place-items:center;z-index:99;backdrop-filter:blur(5px)}
+#doors[hidden],#gateHint[hidden]{display:none}
+#doors article{width:min(94vw,530px);max-height:89vh;overflow:auto;padding:22px;background:linear-gradient(138deg,#122642,#14132b);color:#f0ecdb;border:1px solid #71c9ce;border-radius:21px;text-align:center}
+#doors h2{color:#9afffa;margin:4px}#doors p{font-size:14px;color:#d8d1ef;margin:8px}
+#routes{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:13px 0}
+#doors button{font:inherit;color:#fff;padding:9px 6px;background:#293653;border:1px solid #586183;border-radius:10px;cursor:pointer}
+#routes button.chosen,#routes button:hover{background:#89f5ea;color:#102342;border-color:white}
+#gateHint{position:fixed;top:22%;left:50%;transform:translateX(-50%);color:#aaffff;z-index:5;background:#081324dc;padding:7px 16px;border-radius:20px;pointer-events:none}
+</style><style>body.lunar.reveal #hud,body.lunar.reveal #techbar,body.lunar.reveal #heal{visibility:hidden!important}body.lunar.reveal #vcard{visibility:visible!important}body.lunar.reveal #vcard b{font-size:clamp(40px,7vw,86px)}body.lunar :is(#wq,#minimap,#compass,#gOpen,#talk,#prompt,#loc){display:none!important} body.lunar #rbar{background:linear-gradient(90deg,#ff1749,#fb8865)}#routes button[data-moon]{border-color:#ff4566;background:#621933;color:#ffe3df}body.lunar #phase{color:#ffd0b0;text-shadow:0 2px 4px black}</style><style>body.arena #toast{bottom:23%;max-width:90vw}#cutName{position:fixed;left:50%;transform:translateX(-50%);top:26%;background:linear-gradient(90deg,transparent,#102444e8 21%,#102444e8 79%,transparent);padding:6px 40px;pointer-events:none;white-space:nowrap;color:#aaefff;font-weight:800;font-size:clamp(13px,1.4vw,21px);text-shadow:0 0 10px #018cef} @media(max-width:1080px){#hud #help{display:none!important}}</style><style>body.whirl #hud,body.whirl #toast,body.whirl #title,body.whirl #help,body.whirl #banner,body.whirl #techbar{visibility:hidden!important}
+body.whirl:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:40;box-shadow:inset 0 5vh #030512,inset 0 -5vh #030512;background:radial-gradient(ellipse,transparent 53%,#03051a69)}</style><style>
+#rise,#townHUD,#upward,#homeTown{display:none}
+#cityBtn{background:linear-gradient(104deg,#ffdc85,#e88949);color:#391b1b;margin-top:10px}
+body.town #title,body.town #help,body.town #scoreBox,body.seated #hud,body.seated #techbar,body.seated #heal,body.seated #pw,body.seated #toast,body.town #chal{display:none!important}
+body.seated #rise{display:flex;align-items:center;gap:24px;position:fixed;bottom:7%;left:50%;transform:translateX(-50%);border-radius:80px;border:1px solid #ffe8ad99;color:#fff5da;background:#21192ae8;box-shadow:0 10px 35px #28152159;white-space:nowrap;padding:10px 13px 10px 24px;cursor:pointer;font:700 17px Tajawal,sans-serif}
+#rise i{font:700 14px Tajawal,sans-serif;background:#ffd991;color:#392018;padding:9px 16px;border-radius:54px}
+body.town #townHUD{display:flex;gap:8px;align-items:center;position:fixed;right:16px;top:15px;border-radius:15px;background:#1e1a28d9;color:#fff3d5;font-size:14px;padding:9px 14px}
+#needle{font-size:20px;color:#ffcd60}
+body.town #upward,body.town #homeTown{display:block;position:fixed;bottom:17px;right:16px;background:#1d1d2adb;border:1px solid #ffffff48;padding:10px 16px;border-radius:12px;color:#fff3dc;font-weight:bold}
+body.town #homeTown{bottom:67px}
+@media(max-width:900px){body.town #townHUD{top:66px;font-size:12px}body.town #upward{bottom:46%;padding:7px}body.town #homeTown{bottom:55%;padding:7px}body.town #hud .top{gap:4px;left:6px}body.town #hud .hb{font-size:12px;min-height:34px;padding:3px 7px}body.seated #rise{font-size:14px}}
+</style>
+<style>#hud #handBtn.on{background:linear-gradient(135deg,#2a8c6a,#1d5f8c);border-color:#7fffd0}
+#handHelpBtn{display:none}body.handon #handHelpBtn{display:inline-block}
+#handChip{position:fixed;top:66px;left:50%;transform:translateX(-50%);z-index:4;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 16px;font-weight:800;pointer-events:none;white-space:nowrap}
+#handChip.hit{color:#ffd38a;border-color:#ffd38a}#handChip.hold{color:#8fdcff;border-color:#8fdcff}
+#handHelp{position:fixed;top:66px;left:14px;z-index:4;width:min(330px,80vw);max-height:70vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:14px}
+#handHelp ul{list-style:none;margin:6px 0;padding:0;display:grid;gap:3px}#handHelp li{display:grid;grid-template-columns:28px 1fr;column-gap:6px}#handHelp li span{grid-row:span 2;font-size:20px}#handHelp li small{opacity:.75}#handHelp>small{opacity:.75}
+body.seated #handChip,body.whirl #handChip{display:none!important}</style></head>
+<body><section id="doors" hidden dir="rtl"><article><h2>بوابات الوادي</h2><p>اختر منطقة ثم امشِ داخل البوابة المضيئة</p><div id="routes"></div><p>الأسهم للاختيار • ✕ أو Enter للتأكيد • △ أو T للمهمة مباشرة</p><button id="gClose">رجوع ○</button></article></section><div id="gateHint" hidden></div>
+<canvas id="c"></canvas>
+<div id="title"><h1 id="hname">صقر</h1><p id="hsub">عشيرة الحجر • تخصيص البطل</p></div>
+<div id="hint">اسحب لتدوير الكاميرا • العجلة للتقريب</div>
+<aside id="panel">
+  <h2>البطل</h2>
+  <div class="heroes" id="heroes"></div>
+  <button class="btn" id="cityBtn">مدينة القمم السبع</button><button class="btn" id="enter">ادخل ساحة التدريب ⚔</button>
+  <button class="btn" id="world">القصة والعالم المفتوح · وادي الصقور</button>
+  <h2>التقنيات (اختار ٤ + النهائية)</h2>
+  <div class="tgrid" id="loadout"></div>
+  <h2>الحركة</h2>
+  <div class="grid" id="moves"></div>
+  <h2>الاسم</h2>
+  <input type="text" id="nm" maxlength="16">
+  <h2>الألوان</h2>
+  <div id="bands"></div>
+  <div class="row"><label>لون الطاقة</label><div class="row" id="aura"></div></div>
+  <h2>الهيبة والرسم</h2>
+  <div class="row"><label for="ht">الطول: <b id="htv"></b></label><input type="range" id="ht" min="1.70" max="2.00" step="0.01"></div>
+  <div class="row"><label for="ol">سماكة خطوط الأنمي</label><input type="range" id="ol" min="0" max="1" step="0.05"></div>
+  <div class="seg" id="style"><button class="mv" data-s="anime">أنمي</button><button class="mv" data-s="real">واقعي</button></div>
+  <div class="acts"><button class="btn" id="save">احفظ</button><button class="btn alt" id="rnd">عشوائي</button><button class="btn alt" id="reset">الأصل</button></div>
+</aside>
+<button id="rise"><i>انهض  ✕</i> مدينة القمم السبع</button><div id="hud"><div id="townHUD"><b id="townName"></b><span id="needle">↑</span><span id="tdist"></span></div><button id="upward">صعود · E / R3</button><button id="homeTown">العودة للساحة · B</button><div id="cutName" hidden></div>
+  <div class="top"><button class="hb" id="back">رجوع للتخصيص</button><button class="hb gold" id="duel">نزال ⚔</button><button class="hb" id="chal">تحدي الدقيقة</button><button class="hb" id="diff">الصعوبة: متوسط</button><button class="hb" id="toWorld">العالم المفتوح 🗺️</button><button class="hb gold" id="cmbBtn">الكومبوات 🎮</button><button id="gOpen" class="hb">◈ البوابات</button><button class="hb" id="handBtn">✋ تحكم اليد</button><button class="hb" id="handHelpBtn" aria-label="إشارات اليد">؟</button><button class="hb" id="mute" aria-label="الصوت">🔊</button></div><div id="handChip" hidden></div><div id="handHelp" hidden><b>إشارات اليد</b><ul></ul><small>الحركة بالكيبورد WASD أو يد التحكم. خل يدك كاملة قدام الكاميرا وفي إضاءة زينة.</small></div>
+  <div id="bars"><div class="side p"><b id="pn"></b><div class="hp"><i id="pbar"></i></div></div><div class="vs">ضد</div><div class="side r"><b id="rn"></b><div class="hp"><i id="rbar"></i></div><small id="phase"></small></div></div>
+  <div id="cdown" hidden></div><div id="hurt"></div>
+  <div id="scoreBox"><small>النقاط</small><b id="score">٠</b></div>
+  <div id="timer" hidden></div>
+  <div id="combo" hidden><b id="comboN"></b><i>ضربة متتالية</i><span id="comboM"></span></div>
+  <div id="wq"><b id="wqT"></b><span id="wqD"></span></div>
+  <div id="compass" hidden><i id="cArrow">▲</i><span id="cDist"></span></div>
+  <canvas id="minimap" width="160" height="160"></canvas>
+  <div id="prompt" hidden></div><button id="talk" hidden>تكلّم</button>
+  <div id="loc"></div>
+  <div id="pw" hidden></div>
+  <button id="heal" aria-label="شفاء"><span>❤️</span><b id="healN">٥</b><small class="kb">H</small><small class="pd">L1 + L2</small></button>
+  <div id="techbar"><div class="en"><i id="enbar"></i></div></div>
+  <div id="help"><div class="kbh"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> حركة • <kbd>Shift</kbd> ركض النينجا • <kbd>Space</kbd> قفز<br><kbd>J</kbd> ضربة • <kbd>K</kbd> ضربة ثقيلة • <kbd>L</kbd> دوران • <kbd>I</kbd> كرة طاقة • نقرة = ضربة<br><kbd>F</kbd> اضغط مطوّل للصد • <kbd>1</kbd>–<kbd>4</kbd> التقنيات • <kbd>5</kbd> النهائية • <kbd>H</kbd> شفاء</div><div class="padh">🎮 يسار: حركة • يمين: كاميرا • <span class="ps x">✕</span> قفز • <span class="ps s">□</span> ضربة • <span class="ps t">△</span> ضربة ثقيلة • <span class="ps o">○</span> دوران<br>R1 صد • R2 ركض النينجا • L2 كرة طاقة • <b>L1 + زر</b> تقنية • Options نزال • Create رجوع</div></div>
+  <div id="joy"><i></i></div>
+  <div id="pads"><button data-a="blast">طاقة</button><button data-a="flip">دوران</button><button data-a="sprint">ركض</button><button data-a="kick">ضربة ثقيلة</button><button data-a="punch">ضربة</button><button data-a="jump">قفز</button><button data-a="block">صد</button></div>
+</div>
+<div id="dres" hidden><div class="card"><h3 id="dresT"></h3><p id="dresS"></p><p>انتصاراتك: <b id="dresW"></b></p><div class="acts"><button class="btn" id="dAgain">نزال ثاني</button><button class="btn alt" id="dTrain">رجوع للتدريب</button></div></div></div>
+<div id="res" hidden><div class="card"><h3>انتهى التحدي</h3><div class="big" id="resScore"></div><p>نقطة</p><p id="resRec">رقم قياسي جديد!</p><p>أطول كومبو: <b id="resCombo"></b> • أفضل نتيجة: <b id="resBest"></b></p><div class="acts"><button class="btn" id="again">مرة ثانية</button><button class="btn alt" id="resClose">تدريب حر</button></div></div></div>
+<div id="dlg" hidden><b id="dlgN"></b><p id="dlgT"></p><small id="dlgH"></small></div>
+<div id="banner" hidden><b id="banT"></b><span id="banS"></span></div>
+<div id="vcard" hidden><small id="vcD"></small><b id="vcN"></b><span id="vcT"></span></div>
+<div id="cmb" hidden><div class="card"><h3>قائمة الكومبوات</h3><p style="margin:0 0 6px;color:#cdbfae;font-size:14px">الكومبو يتغير حسب ترتيب الأزرار. اضغط الزر الجاي لحظة ما توصل الضربة.</p><div id="cmbL"></div><div class="acts"><button class="btn" id="cmbX">رجوع للعب</button><button class="btn alt" id="cmbReset">ابدأ القصة من جديد</button></div></div></div>
+<div id="fade"></div>
+<div id="wload" hidden><div><b>وادي الصقور</b><div id="bar2" style="width:240px;height:6px;margin:14px auto 6px"></div><small id="wloadP"></small></div></div>
+<div id="flash"></div>
+<div id="toast"></div>
+<div id="boot"><div><b>عشيرة الحجر</b><div id="bar"><i></i></div><small id="bootp">نحمّل الأبطال…</small></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@mediapipe/tasks-vision":"https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs"}}</script>
+<script type="module" src="src/main.js"></script>
+<style>
+body.arena #help,body.missionL #title,body.missionL #duel,body.missionL #toWorld,body.lunar #duel{display:none!important}
+#ledger,#toolsL,#nearL,#returnL{display:none;position:fixed;z-index:33;direction:rtl;font: bold 13px Tahoma,Arial;color:#ffedc5}
+body.town #ledger,body.arena #toolsL,body.town #nearL:not(:empty),body.missionL #returnL{display:flex;align-items:center;gap:5px}
+#ledger{top:63px;right:16px;flex-wrap:wrap;justify-content:flex-start;max-width:307px}
+#ledger div{width:100%;border-right:3px solid #ffc066;padding:10px;background:linear-gradient(270deg,#141d29f5,#1e3038d4);border-radius:6px;line-height:1.6;text-shadow:0 1px 2px #000}
+#ledger b{color:#ffd17a;float:left}
+#toolsL{bottom:18px;left:min(580px,calc(100% - 420px))}body.lunar.reveal #toolsL{display:none}
+#nearL{bottom:21%;left:50%;transform:translateX(-50%);background:#ffda89;color:#172531}
+#returnL{top:19%;right:16px}
+#ledger button,#toolsL button,#nearL,#returnL,#journal button{cursor:pointer;font:bold 13px Tahoma,Arial;border:1px solid #ffe4ac55;border-radius:9px;padding:9px 12px;background:#14202eef;color:#ffefce;white-space:nowrap}
+#ledger button:last-child{background:#702835}
+#journal{position:fixed;inset:0;overflow:auto;z-index:300;background:#070e19bf;backdrop-filter:blur(7px);padding:5vh 4vw;color:#f8f3df;font-family:Tahoma,Arial}
+#journal article{max-width:730px;margin:auto;padding:24px;background:linear-gradient(140deg,#203840,#101725 68%);border:1px solid #bfa47788;border-radius:20px;box-shadow:0 16px 62px #0007}
+#journal h2{margin:2px 0 16px;font-size:23px;color:#ffdb90}
+#journal p{line-height:1.8;font-size:15px;white-space:pre-line}
+#journal section{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:9px;margin:16px 0}
+#journal button{white-space:normal;text-align:right;font-size:15px;padding:14px;background:#ffffff09}
+#journal small{display:block;margin-top:7px;color:#8ddad0;line-height:1.6;font-weight:normal}
+#journal button:hover,#journal button:focus,#ledger button:hover,#toolsL button:hover{outline:1px solid #ffd485;background:#855131}
+#journal pre{direction:ltr;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px}
+body.town #homeTown{display:none}
+@media(max-width:900px){#ledger{top:103px;right:6px;max-width:236px;font-size:11px}#ledger button,#toolsL button{font-size:11px;padding:6px}#toolsL{bottom:90px;left:35%}#ledger div{padding:6px}}
+</style>
+<div id="ledger"><div><b id="coinsL"></b><span id="taskL"></span></div><button id="openL">M  الرحلات</button><button id="shopL">P  المتجر</button><button id="moonL">7  مادارا</button></div>
+<button id="nearL"></button><button id="returnL">العودة للقرية</button><div id="toolsL"><button id="travelX">G • L3 انتقال</button><button id="heroX">تبديل البطل</button><button id="starL">Q شوريكن</button><button id="foxL">6 كوراما</button></div>
+<div id="journal" dir="rtl" hidden><article><h2 id="titleL"></h2><p id="textL"></p><section id="linksL"></section><button id="closeL">إغلاق  ×</button></article></div>
+<style>
+#heroX{display:none}body.town #heroX{display:block}
+body.arena #toolsL{left:auto;right:16px;bottom:69px;flex-wrap:wrap;max-width:410px;justify-content:flex-start}
+#travelX{background:#19645d!important}
+#journal article{max-width:880px}#journal button:focus{outline:2px solid #ffdc86}#journal section{gap:6px}#journal button{padding:10px}#journal small{margin-top:3px}
+@media(max-width:1020px){body.arena #toolsL{bottom:112px;max-width:270px}}
+@media(pointer:coarse){body.arena #toolsL{top:7px;bottom:auto;left:50%;transform:translateX(-50%);right:auto}}
+</style><style>
+.heroes{grid-template-columns:repeat(2,minmax(0,1fr))}
+#journal article{max-width:1080px;padding:16px 20px}
+#journal section{grid-template-columns:repeat(auto-fit,minmax(157px,1fr));gap:6px}
+#journal button{font-size:14px;padding:8px}#journal h2{font-size:20px;margin-bottom:6px}
+#journal p{margin:3px 0;font-size:14px}
+#journal small{font-size:12px;margin-top:2px}
+body.missionL #returnL{top:30%}
+@media(min-width:901px) and (max-width:1040px){body.arena #toolsL{max-width:320px}}
+</style></body>
+</html>

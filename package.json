@@ -1,0 +1,1 @@
+{"name": "falcon-valley", "version": "1.0.0", "private": true, "scripts": {"build": "node build.cjs", "build:web": "node build-web.cjs"}, "dependencies": {"@mediapipe/tasks-vision": "^1.5.0", "three": "0.187.0"}, "devDependencies": {"esbuild": "0.28.2"}}
