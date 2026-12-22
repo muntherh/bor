@@ -1,0 +1,32 @@
+file,source_bytes,glb_bytes,meshes,skins,clips,images,triangles_base_meshes,credit_label,sha256,animation_names
+game/assets/bandit.json,2277819,1708336,1,1,14,1,10648,unmapped,b34a47a0cf57a9cd11156b68e55ab83c86dbc0d0fa2dcc9620d30c3b6af7958c,idle.001 | run.001 | jump.001 | box_01.001 | front_kick_01.001 | flip.001 | walk.001 | cast_a_spell.001 | hit_to_head.001 | hit_to_stomach.001 | fall.001 | victory_celebration.001 | box_02.001 | slash.001
+game/assets/boruto.json,6171274,4628448,11,1,14,3,56581,unmapped,d78c89d5bf7e670e07dde042f0775e8ef7bde852bea91d37807fe72e1f3e049d,idle | run | jump | box_01 | front_kick_01 | flip | walk | cast_a_spell | hit_to_head | hit_to_stomach | fall | victory_celebration | box_02 | slash
+game/assets/boss.json,2164675,1623480,1,1,14,1,9698,unmapped,da3bb2b630e0ab9497cdaac74c7171453243cc852512dd145147b8f4c38f2334,idle.001 | run.001 | jump.001 | box_01.001 | front_kick_01.001 | flip.001 | walk.001 | cast_a_spell.001 | hit_to_head.001 | hit_to_stomach.001 | fall.001 | victory_celebration.001 | box_02.001 | slash.001
+game/assets/crow.json,2261443,1696056,1,1,14,1,10625,unmapped,6757edb447f1bf3f8a474a1fd9346f5748e4e54d8e8a95163a5f7c3ecdfdca30,idle.001 | run.001 | jump.001 | box_01.001 | front_kick_01.001 | flip.001 | walk.001 | cast_a_spell.001 | hit_to_head.001 | hit_to_stomach.001 | fall.001 | victory_celebration.001 | box_02.001 | slash.001
+game/assets/madara.json,5493126,4119836,1,1,14,3,51740,unmapped,ef91888789ae83c8ae16fc594ebf50d83362c4521f9d75efe1d8c0c80524ca84,idle | run | jump | box_01 | front_kick_01 | flip | walk | cast_a_spell | hit_to_head | hit_to_stomach | fall | victory_celebration | box_02 | slash
+game/assets/raad.json,2089696,1567248,1,1,14,1,10054,unmapped,6ed8e0fbe3c66a8e8fca97649a1bdd9b0432edb4bda1f8f6f11b1102b83ed1c3,idle.001 | run.001 | jump.001 | box_01.001 | front_kick_01.001 | flip.001 | walk.001 | cast_a_spell.001 | hit_to_head.001 | hit_to_stomach.001 | fall.001 | victory_celebration.001 | box_02.001 | slash.001
+game/assets/saqr.json,2153240,1614904,1,1,14,1,10685,unmapped,5c5f449fd121690f000d4ca6ecd47d01db2a0eaae923c01aa3943291dabf4a31,idle.001 | run.001 | jump.001 | box_01.001 | front_kick_01.001 | flip.001 | walk.001 | cast_a_spell.001 | hit_to_head.001 | hit_to_stomach.001 | fall.001 | victory_celebration.001 | box_02.001 | slash.001
+game/grove/10.glb,1294928,1294928,2,0,0,6,15742,unmapped,8b1969a69f2f7765b54340aab95ef16cf0c44e2cf55269b44f6a812a30161e3d,
+game/grove/11.glb,681056,681056,2,0,0,6,8094,unmapped,669492c0e8fa9beaa6e5b63d72d333f00f926c0d3c56c1312b5c7b597e59dead,
+game/grove/12.glb,298944,298944,2,0,0,6,3597,unmapped,e4eac5d51543e71078567443bb8f232034073e2a907423533a3ff501497f4605,
+game/grove/20.glb,7206156,7206156,3,0,0,8,13943,unmapped,23a89c959cf7a7cbeb4f2ddaf522ecd258736dc99213c969087a63f6bec49d23,
+game/grove/21.glb,2389316,2389316,3,0,0,8,7170,unmapped,43a89b6f6248cd278f842160d34bdc5767b28d11eb44c7fc02b07c602bad6214,
+game/grove/22.glb,927080,927080,3,0,0,8,3186,unmapped,cebcb5a574b11fa755770e0e35a41eaafabd402354f8e7282536a4f97ce43f33,
+game/grove/30.glb,943192,943192,2,0,0,6,9090,unmapped,38efde55dc2c10525d65976b28db164b9f537e1878a04f4d7a5a98d71e6af46d,
+game/grove/31.glb,457928,457928,2,0,0,6,4674,unmapped,1dfad462b929f70cb1210f9e5bf073a9ad371df67d75ec61bf168e80560c4239,
+game/grove/32.glb,191792,191792,2,0,0,6,2077,unmapped,3bac375ae48199b9cd671e076774ba6ab3fdb73e90207d538c75c56e3e85eb62,
+game/leaf/deku.glb,3082852,3082852,1,1,0,5,28997,named,09621bcf928d8343752a9f996175b7e5eefae9d2ac3e4ef98ad374bd67cdbaea,
+game/leaf/exam.glb,12424776,12424776,70,0,0,18,97989,CC-BY-4.0,2442a32651ee002e641a9d3c2c88de0fdf506d209d06e435ca8ec9593adf14bf,
+game/leaf/field.glb,15967292,15967292,133,0,0,41,123485,named,48877989f0aae4f580cdc7a6b3603d377b2235aee092c14a48fa41852920cec0,
+game/leaf/gojo.glb,2280060,2280060,1,0,0,3,59898,named,300c242fae6aa684738e6b1e39ae52f3093dcb0baa2a6f83f64a2444b1513e80,
+game/leaf/house.glb,1311864,1311864,1,0,0,3,3978,CC-BY-4.0,8c1d2964af036e867b00500d67288df371846895a42e8d4105c2f3319032d69a,
+game/leaf/itachi.glb,649324,649324,4,1,0,3,10898,named,59f1598dc298a3d65aefcb39bbe833b21e7a5c88c108d5fdf947df2ad2480604,
+game/leaf/kurama.glb,961332,961332,1,1,1,1,3296,CC-BY-4.0,36f87e1c24381769c7eb101bd63ea36ed485c4cc9244e558772a4af8a14e096f,NB_GP_BRmonsterAnim_Shoot1
+game/leaf/momo.glb,1827836,1827836,11,1,0,3,20097,CC-BY-4.0,f6c46d6e307d0df17c0e11fc168c7aeef4552edf256bd3ce7b29f224b5bba5c2,
+game/leaf/naruto.glb,1939468,1939468,9,1,0,4,24340,CC-BY-NC-4.0,93ec5debef26e645ff09c967828abbd1f2099e301791a850ae34e99e020970d7,
+game/leaf/sage.glb,6848592,6848592,21,1,0,24,54152,CC-BY-4.0,1472a0e020c340597000c5cb3091f3fc196dbbacd24af6178c5a411c8f05369e,
+game/leaf/sasuke.glb,835380,835380,3,0,0,2,23618,CC-BY-4.0,85c51b3c32ee7a68d47be3eb7458c8eb53b9c7c54fb6c1539cbc743e5c983c45,
+game/leaf/shadow.glb,3007812,3007812,3,1,21,3,14110,named,4f411640ab86f0c933115464f19a79a5d082bcf0961f19332140dcebed28d614,1h_Sword_combo | Climb | Climb_Ladder | Die | Dying_Backward | Falling | Flip_kick | Idle | Jump | Jump_from_wall | Left_shimmy | Locomotion pose | Mma_kick | Mma_kick_2 | Run | Run_to_flip | Running | Running_forward_flip | Sneak_walk | T-pose | Wall_run
+game/leaf/shureken.glb,17776,17776,1,0,0,0,384,named,cb8d2cbf70a419c933ababf46497591619d0a025d50507ba52a8b41b1392047b,
+game/leaf/six.glb,39692,39692,1,0,0,1,1056,named,4d1e7b43b99c77f3845937377101efd80f86103db6bee7b3480e490dff2d89c3,
+game/leaf/village.glb,5355332,5355332,2,0,0,1,56214,CC-BY-4.0,6c2d8b512cdb0cfce6b5919b8bb7e782ccc9d0f4a6ccc6705f1f65c8b70b256a,
