@@ -7,6 +7,7 @@ import { VRS, VR_MODE, initVR } from './vr.js';
 import { initQuality } from './quality.js';
 import { initOffices, OFFICES } from './offices.js';
 import { initOpenWorld } from './openworld.js';
+import { initFolk } from './folk.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -4908,7 +4909,7 @@ function buildTown(){
  const clear=t=>!Object.values(OFFICES).some(D=>{if(!D.hut)return false;const r=D.turn||0,x=t.x-D.door[0],z=t.z-D.door[1],f=x*Math.sin(r)+z*Math.cos(r);return f>-D.hut[1]-1&&f<8.5&&Math.abs(x*Math.cos(r)-z*Math.sin(r))<4})
  world.build(group,{box,cyl,rod,put,GB,batches,tree,solid:(x,z,r)=>town.coll.c.push({x,z,r,keep:1})})
  const free=t=>t.keep||clear(t)&&world.clear(t)
- woods.town=woods.town.filter(free);town.coll.c=town.coll.c.filter(free);scatterTrees(group,woods.town)
+ woods.town=woods.town.filter(free);town.coll.c=town.coll.c.filter(free);folk.build(group,town.coll.c);scatterTrees(group,woods.town)
  const mat=new THREE.MeshLambertMaterial()
  for(let [g,ls] of batches){
   const m=new THREE.InstancedMesh(g,mat,ls.length)
@@ -4974,6 +4975,7 @@ function townTick(dt){
   G.y=l.y+(l.o.h-l.y)*sat(t,0,.57)+Math.sin(t*Math.PI)*3.1
   if(t===1){town.leap=null;G.lock=0;G.loco='';G.y=l.o.h;sfx('land');town.airStep=0}
  }
+ if(!opening)folk.tick(Math.min(dt,.1),T,p,G.y,world.t,world.u.grade.value.y,camera)
  world.tick(dt,p,G.y,T,town.g.visible&&!vortex&&!opening)
  town.mural.position.copy(p);town.mural.position.y=0
  for(let [j,n] of town.folks.entries()){
@@ -5034,7 +5036,8 @@ function townLight(){
  key.shadow.radius=3.5
  Object.assign(key.shadow.camera,{left:-17,right:17,top:17,bottom:-17,far:69});key.shadow.camera.updateProjectionMatrix();world.light()
 }
-const world=initOpenWorld({scene,SUN,hemi,key,rimL,bloom,town,wallet:()=>wallet(),persist,earn:n=>earn(n),toast,banner,burst,sfx,AR,floor:townFloor,$,visit:k=>visit(k)})
+const world=initOpenWorld({scene,SUN,hemi,key,rimL,bloom,town,wallet:()=>wallet(),persist,earn:n=>earn(n),toast,banner,burst,sfx,AR,floor:townFloor,$,skipped:()=>folk.fresh=true,visit:k=>visit(k)})
+const folk=initFolk({W,openDlg,closeDlg(){W.dlg=null;$('dlg').hidden=true},side:()=>wallet().side})
 const offices=initOffices({quest:k=>world.quest(k),scene,town,figure,relax,loadL,labelL,openDlg,W,hemi,key,rimL,bloom,townLight,VR:VR_MODE,
  place(x,z,coll,face=Math.PI){
   COLS=coll||town.coll;if(coll)dummies.forEach(d=>d.g.visible=false)
@@ -5262,6 +5265,9 @@ function initLeaf(group){
  
  let highest=0;for(let x=185;x<262;x+=1)for(let z=15;z<62;z+=1){
  let y=terrainY(x,z);if(y>highest&&y<28&&Math.abs(terrainY(x+1,z)-y)<.4&&Math.abs(terrainY(x-1,z)-y)<.4){highest=y;stops.old[0]=x;stops.old[1]=z}}
+ folk.settle('old',stops.old[0],stops.old[1],townFloor,[['العم زاهر',1],['حليمة',2],['ماجد',0]])
+ const top=[heightside.position.x+(stops.old[0]-125)*heightside.scale.x/54,heightside.position.z+(stops.old[1]-181)*heightside.scale.z/54]
+ folk.settle('mountain',...top,townFloor,[['العم سعود',1],['سعاد',2],['مازن',0]])
  })
  lf.homes=loadL('house').then(a=>{
  a.scene.updateMatrixWorld(true)
@@ -5294,6 +5300,7 @@ function leafHUD(){
  m.position.z=z+walk*6*Math.sin(T*.35);m.rotation.y=walk?(walk*Math.cos(T*.35)>0?0:Math.PI):Math.atan2(p.x-x,p.z-z)
  mix.update(Math.min(.06,T-(m.userData.prevT??T)));m.userData.prevT=T
  }
+ if(!near&&folk.near&&!W.dlg){near='folk';stops.folk=[folk.near.x,folk.near.z,folk.near.name,'كلّم '+folk.near.name,0]}
  lf.near=near;$('nearL').textContent=near?'R  •  '+stops[near][3]+'  △':''
 }
 function shut(){$('journal').querySelector('pre')?.remove();$('journal').hidden=true;controls.enabled=true;document.activeElement?.blur()}
@@ -5308,7 +5315,7 @@ function panel(title,desc,list){
 function book(){
  let w=wallet(),g=goalL()
  panel('رحلات قرية الورق',g?'المهمة التالية  ◂  '+stops[g][3]+'   •   اختر وجهتك للانتقال مباشرة':'أنهيت المهام الخمس. تقدر تعيد أي مواجهة وتكسب ريو.',
- [...Object.entries(stops).map(([k,[x,z,n,s,r]])=>[(w.flags[k]?'✓  ':'')+n,s+(r?'  +'+AR(r)+' ريو':''),()=>visit(k)]),
+ [...Object.entries(stops).filter(([k])=>k!=="folk").map(([k,[x,z,n,s,r]])=>[(w.flags[k]?'✓  ':'')+n,s+(r?'  +'+AR(r)+' ريو':''),()=>visit(k)]),
  ['وادي الصقور','معسكرات ومهمات إضافية',()=>enterWorld()],['سجل المصادر','المجسّمات وحقوق المصممين',creditsL]])
 }
 function creditsL(){panel('مصادر المجسّمات','نماذج مرفوعة من المستخدم. عُدّلت المقاييس والوضعيات وخامات بعض البيئات للعبة.',[['عودة','الرحلات',book]]);let pre=document.createElement('pre');pre.textContent="game/leaf/exam.glb {'author': 'jmartinez20592 (https://sketchfab.com/JMARTZ504)', 'license': 'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)', 'source': 'https://sketchfab.com/3d-models/chunin-exams-final-stage-896cb83064484d0c96a085ce1883590e', 'title': 'Chunin Exams Final Stage'}\ngame/leaf/field.glb User supplied attachment\ngame/leaf/house.glb {'author': '3D KING FF (https://sketchfab.com/3DKINGFF)', 'license': 'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)', 'source': 'https://sketchfab.com/3d-models/naruto-town-house-1-40a3e24f7db642fb8a6762404d0699fe', 'title': 'Naruto Town House 1'}\ngame/leaf/kurama.glb {'author': '777dotstudio (https://sketchfab.com/777dotstudio)', 'license': 'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)', 'source': 'https://sketchfab.com/3d-models/kurama-animation-7dec04d4a593410092e90baf5dc9fb9b', 'title': 'Kurama animation'}\ngame/leaf/momo.glb {'author': 'KenRan (https://sketchfab.com/kenranbam)', 'license': 'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)', 'source': 'https://sketchfab.com/3d-models/momoshiki-chakra-fruit-boruto-manga-049c0d717c124607b0d6e03a842c60a9', 'title': 'Momoshiki (Chakra Fruit) \u2014 Boruto Manga'}\ngame/leaf/naruto.glb {'author': 'Meta Headz (https://sketchfab.com/MetaHeadz)', 'license': 'CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)', 'source': 'https://sketchfab.com/3d-models/naruto-35d26667e16144a3aa73f5d2ab096654', 'title': 'Naruto'}\ngame/leaf/sasuke.glb {'author': 'wendyyim (https://sketchfab.com/jiong_2000)', 'license': 'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)', 'source': 'https://sketchfab.com/3d-models/adult-uchiha-sasuke-1c8403648388413ea7f355349f8f6ab5', 'title': 'Adult Uchiha Sasuke'}\ngame/leaf/shadow.glb User supplied attachment\ngame/leaf/shureken.glb User supplied attachment\ngame/leaf/six.glb User supplied attachment\ngame/leaf/village.glb {'author': 'kyrox (https://sketchfab.com/kyroxffx)', 'license': 'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)', 'source': 'https://sketchfab.com/3d-models/naruto-hiddenly-village-bd95c17d67c44756b4fa5097bce9a547', 'title': 'Naruto hiddenly village'}\nModels supplied by the user. Adaptations include conversions from FBX, texture compression for the field, arena and village, rescaling, procedural skinning and poses. Source filenames listed in game/leaf. All other assets and code from the supplied Seven-Hills-Grove project except new gameplay, generated landscape, and additions for this edition.\ngame/leaf/sage.glb {'author': 'itadorisenpai76 (https://sketchfab.com/itadorisenpai76)', 'license': 'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)', 'source': 'https://sketchfab.com/3d-models/jump-force--uchiha-madara---3d-model-by-misakimo-d60bca8d94df482bbea228e59ab3faca', 'title': 'jump_force__uchiha_madara___3d_model_by_misakimo'}\ngame/leaf/deku.glb and itachi.glb adapted from uploaded FBX packs, user supplied. Jump Force Madara adapted with texture compression and in-game pose retargeting.\nGojo — Tripo GLB, user supplied. Runtime rig.\n";$('linksL').after(pre)}
@@ -5328,6 +5335,7 @@ async function visit(k){
  if(!town.on||G.lock||vortex||lf.busy)return
  if(k==='exit'){offices.leave();toast('قرية الورق');return}
  if(k==='talk')return offices.talk()
+ if(k==='folk')return folk.talk(world.t)
  if(offices.has(k)){
   if(offices.on===k)return
   lf.busy=true;toast('نفتح '+OFFICES[k].label+'…')

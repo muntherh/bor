@@ -19,7 +19,7 @@ export function initOpenWorld(api) {
     const lit = Math.max(d.night, d.dusk * .35);
     if (O.glow) { O.glow.material.opacity = lit * .95; O.pools.material.opacity = lit * .42; O.glow.visible = O.pools.visible = lit > .02; }
   };
-  O.skip = () => { const i = (phaseOf(O.t) + 1) % PHASES.length; O.t = PHASES[i][1]; O.light(); toast('الوقت الآن: ' + PHASES[i][0]); };
+  O.skip = () => { const i = (phaseOf(O.t) + 1) % PHASES.length; O.t = PHASES[i][1]; O.light(); api.skipped?.(); toast('الوقت الآن: ' + PHASES[i][0]); };
   O.phase = () => PHASES[phaseOf(O.t)][0];
 
   // ---------- البناء: كل القطع تدخل دفعات القرية نفسها ----------

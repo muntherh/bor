@@ -40,6 +40,16 @@ for(const [id,q] of Object.entries(W.QUESTS)){
 }
 for(const g of W.GATES)assert(W.roadDistance(g[0],g[1])<.6);
 console.log('Open world: day cycle, five quests and gates OK');
+// أهل القرية: محاكاة عشر دقائق، ما أحد يدخل في أحد ولا يطلع عن مساره
+const K=await import('data:text/javascript;base64,'+readFileSync('game/src/folklogic.js').toString('base64'));
+{const all=K.makeFolk(),far={x:9999,z:9999},start=all.map(p=>p.s);let tight=9;
+for(let i=0;i<12000;i++){for(const p of all)K.stepFolk(p,all,.05,i*.05,far);if(i%20===0)for(const p of all)for(const o of all)if(o.id>p.id&&o.route&&o.route===p.route)tight=Math.min(tight,Math.hypot(p.x-o.x,p.z-o.z))}
+assert(tight>.6,'villagers overlap '+tight);assert(all.every(p=>Number.isFinite(p.x+p.z+p.yaw+p.phase)));assert(all.filter(p=>p.loop).every((p,i)=>p.phase>50));
+const w=all.find(p=>p.route==='market'&&p.type===0),me={x:w.x+Math.sin(w.yaw)*1.2,z:w.z+Math.cos(w.yaw)*1.2};for(let i=0;i<100;i++)K.stepFolk(w,all,.05,i*.05,me);
+assert.equal(w.v,0);assert(Math.hypot(w.x-me.x,w.z-me.z)>.6,'walked into the player');
+assert(!all.some(p=>p.type===4&&K.awake(p,.75)));assert(all.filter(p=>K.awake(p,.75)).length>=12);assert(all.every(p=>K.awake(p,.3)));
+for(const p of all)for(const t of [.1,.3,.5,.8])for(const side of [{done:[],on:null},{done:['maple','rain','candle','rock','white'],on:null},{done:['rain'],on:{id:'rock'}}])for(let i=0;i<4;i++)assert(K.linesFor(p,t,side).every(l=>typeof l==='string'&&l.length>2));
+console.log('Villagers:',all.length,'closest pair',tight.toFixed(2),'m, day/night and dialogue OK')}
 const proc=spawn(process.execPath,['studio.mjs'],{env:{...process.env,PORT:'8164'},stdio:['ignore','pipe','inherit']});
 try{
  await once(proc.stdout,'data');
