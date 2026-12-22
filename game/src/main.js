@@ -4899,7 +4899,10 @@ function buildTown(){
  }
  }
  autumn(group)
- tree(-5.6,7.68,8.82);scatterTrees(group,woods.town)
+ tree(-5.6,7.68,8.82)
+ // فسحة بدون أشجار قدام أبواب المكاتب المستقلة
+ const clear=t=>!Object.values(OFFICES).some(D=>{if(!D.hut)return false;const r=D.turn||0,x=t.x-D.door[0],z=t.z-D.door[1],f=x*Math.sin(r)+z*Math.cos(r);return f>-D.hut[1]-1&&f<8.5&&Math.abs(x*Math.cos(r)-z*Math.sin(r))<4})
+ woods.town=woods.town.filter(clear);town.coll.c=town.coll.c.filter(clear);scatterTrees(group,woods.town)
  const mat=new THREE.MeshLambertMaterial()
  for(let [g,ls] of batches){
   const m=new THREE.InstancedMesh(g,mat,ls.length)
@@ -5019,10 +5022,10 @@ function townLight(){
  key.shadow.radius=3.5
  Object.assign(key.shadow.camera,{left:-17,right:17,top:17,bottom:-17,far:69});key.shadow.camera.updateProjectionMatrix()
 }
-const offices=initOffices({scene,town,figure,loadL,labelL,openDlg,W,hemi,key,rimL,bloom,townLight,VR:VR_MODE,
- place(x,z,coll){
+const offices=initOffices({scene,town,figure,relax,loadL,labelL,openDlg,W,hemi,key,rimL,bloom,townLight,VR:VR_MODE,
+ place(x,z,coll,face=Math.PI){
   COLS=coll||town.coll;if(coll)dummies.forEach(d=>d.g.visible=false)
-  G.pos.set(x,0,z);G.y=0;town.elev=0;G.air=false;G.vel.set(0,0,0);G.heading=Math.PI;document.body.classList.toggle('office',!!coll);G.vy=0;G.atk=null;G.queue=null;G.loco='';G.lock=0
+  G.pos.set(x,0,z);G.y=0;town.elev=0;G.air=false;G.vel.set(0,0,0);G.heading=face;document.body.classList.toggle('office',!!coll);G.vy=0;G.atk=null;G.queue=null;G.loco='';G.lock=0
   hero.root.position.copy(G.pos);controls.maxDistance=coll?3.4:12;camBehind()
   if(coll){camera.position.set(x+.75,1.9,z+2.35);controls.target.set(x,1.28,z)}
  }})
@@ -5204,6 +5207,11 @@ function heights(g){
  }
  })
 }
+function relax(k,m){
+ if(k==='deku'||k==='itachi'){
+ m.traverse(o=>{if(o.isBone&&['L_arm','R_arm','bone_LeftArm','bone_RightArm'].includes(o.name)){let q=o.parent.getWorldQuaternion(new THREE.Quaternion());o.quaternion.premultiply(q.clone().invert().multiply(new THREE.Quaternion().setFromAxisAngle(xyz(0,0,1),(o.name.startsWith('L')||o.name.includes('Left')?-1:1)*(k==='deku'?1.24:.4))).multiply(q))}})
+ }
+}
 function initLeaf(group){
  for(let k of [...pathL,'shop','deku','itachi','kurama']){
  let [x,z,name]=stops[k],tag=labelL(name);group.add(tag);tag.position.set(x,2.54,z)
@@ -5214,15 +5222,15 @@ function initLeaf(group){
  if(k==='shop'||k==='kurama')continue
  loadL(k).then(asset=>{
  let m=figure(k,asset,k==='momo'?2.08:1.93);m.position.set(x,0,z);group.add(m);info.m=m
- if(k==='deku'||k==='itachi'){
- m.traverse(o=>{if(o.isBone&&['L_arm','R_arm','bone_LeftArm','bone_RightArm'].includes(o.name)){let q=o.parent.getWorldQuaternion(new THREE.Quaternion());o.quaternion.premultiply(q.clone().invert().multiply(new THREE.Quaternion().setFromAxisAngle(xyz(0,0,1),(o.name.startsWith('L')||o.name.includes('Left')?-1:1)*(k==='deku'?1.24:.4))).multiply(q))}})
- }
+ relax(k,m)
  if(k==='shadow'){let mix=info.mix=new THREE.AnimationMixer(m);mix.clipAction(asset.animations.find(a=>a.name==='Idle')).play()}
  }).catch(console.error)
  }
  offices.gates(group,(k,D)=>{
  const mark=new THREE.Mesh(new THREE.RingGeometry(.83,.925,44),new THREE.MeshBasicMaterial({color:0xff9a4a,side:2})),tag=labelL(D.label)
- mark.rotation.x=-Math.PI/2;mark.position.set(D.door[0],.045,D.door[1]+1.1);tag.position.set(D.door[0],4.1,D.door[1]);group.add(mark,tag);lf.actors.push({k,x:D.door[0],z:D.door[1]+1.1,tag,mark})
+ const r=D.turn||0,x=D.door[0]+1.1*Math.sin(r),z=D.door[1]+1.1*Math.cos(r)
+ mark.rotation.x=-Math.PI/2;mark.position.set(x,.045,z);tag.position.set(D.door[0],4.1,D.door[1]);group.add(mark,tag);lf.actors.push({k,x,z,tag,mark})
+ if(D.hut){const [w,d,h]=D.hut,o=-d/2-.2,q=Math.abs(Math.sin(r))>.5;town.blocks.push({x:D.door[0]+o*Math.sin(r),z:D.door[1]+o*Math.cos(r),w:(q?d:w)/2,d:(q?w:d)/2,h:h+.6,name:D.label})}
  })
  loadL('shadow').then(a=>{
  lf.patrols=[]

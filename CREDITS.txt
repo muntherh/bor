@@ -16,3 +16,5 @@ game/leaf/gojo.glb — Tripo model 5770bf06-560d-4554-9fea-3840598b4fed.glb supp
 
 game/offices/maple.glb (مكتب القيقب) — تصميم أصلي لهذا المشروع، مبني بالكود في blender/office_maple.py وblender/office_kit.py. كل الخامات مولّدة رقميًا. لا أصول خارجية. الشخصية داخل المكتب هي game/leaf/naruto.glb المذكورة أعلاه بترخيصها CC-BY-NC-4.0.
 game/three/addons/libs/draco — Google Draco decoder, Apache-2.0 (مرفق مع three.js).
+
+game/offices/rain.glb (مرصد المطر)، candle.glb (غرفة الشموع)، rock.glb (قاعة الصخر)، white.glb (المكتب الأبيض) — تصاميم أصلية لهذا المشروع، مبنية بالكود في blender/office_rooms.py وblender/office_kit.py. كل الخامات مولّدة رقميًا. لا أصول خارجية. الشخصيات داخلها هي ملفات game/leaf الموجودة (sasuke وitachi وsage وgojo) بتراخيصها المذكورة أعلاه.
