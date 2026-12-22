@@ -377,12 +377,15 @@ export function initVR(api) {
 
   // ---------- وضع كويست ٢: بدون ظلال وعشب أقل ----------
   const perf = { on: false, light: null, grass: [] };
+  const shadows = () => { if (api.shadowLight) api.shadowLight.castShadow = !LOW_VR && window.__q?.mode === 'high'; };
+  shadows(); $('qBtn')?.addEventListener('click', () => setTimeout(shadows));
   function perfOn() {
-    if (!LOW_VR && (window.__q?.level ?? 0) < 2) return;
     perf.on = true;
-    const L = api.shadowLight; if (L) { perf.light = L.castShadow; L.castShadow = false; }
+    // خريطة الظل ترسم المشهد مرة زيادة: ما تشتغل في النظارة إلا لو اخترت الجودة «عالي» بنفسك
+    shadows();
+    if (!LOW_VR && (window.__q?.level ?? 0) < 2) return;
     scene.traverse(o => {
-      if (!o.isInstancedMesh || o.count < 3000) return;
+      if (!o.isInstancedMesh || o.count < 3000 || o.userData.solid) return;
       if (!o.userData.vrShuffled) { // نخلط الترتيب مرة وحدة عشان نخفف بالتساوي في كل مكان
         o.userData.vrShuffled = true;
         const m = o.instanceMatrix.array, c = o.instanceColor?.array, n = o.count;
@@ -398,7 +401,6 @@ export function initVR(api) {
   }
   function perfOff() {
     if (!perf.on) return; perf.on = false;
-    if (api.shadowLight && perf.light != null) api.shadowLight.castShadow = perf.light;
     for (const [o, n] of perf.grass) o.count = n; perf.grass.length = 0;
   }
 
@@ -408,6 +410,8 @@ export function initVR(api) {
     VRS.fwd.set(Math.sin(G.heading), 0, Math.cos(G.heading));
     try { renderer.xr.setFoveation(1); } catch (e) {}
     perfOn();
+    // ٧٢ إطار ثابتة أريح من ٩٠ متقطعة
+    try { const s = renderer.xr.getSession(); if (s.supportedFrameRates?.includes(72)) s.updateTargetFrameRate(72).catch(() => {}); } catch (e) {}
     btn.textContent = 'اطلع من VR'; document.body.classList.add('invr');
   });
   renderer.xr.addEventListener('sessionend', () => {

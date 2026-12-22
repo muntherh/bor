@@ -13,6 +13,7 @@ for (const n of fs.readdirSync('game/assets')) {
   fs.writeFileSync(OUT + '/assets/' + n.replace(/\.json$/, '.glb'), glb);
 }
 fs.cpSync('game/leaf', OUT + '/leaf', { recursive: true });
+fs.cpSync('game/lite', OUT + '/lite', { recursive: true });
 fs.cpSync('game/offices', OUT + '/offices', { recursive: true });
 fs.cpSync('game/three/addons/libs/draco/gltf', OUT + '/three/addons/libs/draco/gltf', { recursive: true });
 fs.cpSync('game/grove', OUT + '/grove', { recursive: true });

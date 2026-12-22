@@ -8,7 +8,7 @@ import { makeFolk, stepFolk, awake, linesFor } from './folklogic.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 function shape(type, far) {
   const q = (n, low) => Math.max(low, Math.round(n * (far ? .42 : .74)));                     // far: نسخة خفيفة للبعيد
-  const parts = [], add = (g, role, joint) => {  g.deleteAttribute('uv'); const n = g.attributes.position.count, a = new Float32Array(n * 2); for (let i = 0; i < n; i++) { a[i * 2] = role; a[i * 2 + 1] = joint; } g.setAttribute('aPart', new THREE.BufferAttribute(a, 2)); parts.push(g); };
+  const parts = [], add = (g, role, joint) => { if (type < 3 && (joint === 3 || joint === 4)) joint += 3; /* تحت الدشداشة الخطوة أقصر */  g.deleteAttribute('uv'); const n = g.attributes.position.count, a = new Float32Array(n * 2); for (let i = 0; i < n; i++) { a[i * 2] = role; a[i * 2 + 1] = joint; } g.setAttribute('aPart', new THREE.BufferAttribute(a, 2)); parts.push(g); };
   const ball = (x, y, z, a, b, c, role, joint, w = 14, h = 10) => far && Math.max(a, b, c) < .03 || add(new THREE.SphereGeometry(1, q(w, 6), q(h, 4)).scale(a, b, c).translate(x, y, z), role, joint);
   const lathe = (pts, dz, role, joint, seg = 20, z = 0) => add(new THREE.LatheGeometry(new THREE.SplineCurve(pts.map(p => new THREE.Vector2(...p))).getPoints(far ? pts.length : Math.round(pts.length * 1.5)), q(seg, 8)).scale(1, 1, dz).translate(0, 0, z), role, joint);
   const tube = (pts, r, role, joint, seg = 8) => { if (far && r[0] < .012 && role !== 5) return; seg = far ? Math.min(seg, 3) : Math.min(seg, 6); const n = far ? 5 : 8, c = new THREE.CatmullRomCurve3(pts.map(p => V(...p))), g = new THREE.TubeGeometry(c, seg, 1, n), pos = g.attributes.position, P = V(), q = V(); for (let i = 0; i < pos.count; i++) { const u = Math.floor(i / (n + 1)) / seg; c.getPointAt(u, P); q.fromBufferAttribute(pos, i).sub(P).multiplyScalar(r[0] + (r[1] - r[0]) * u).add(P); pos.setXYZ(i, q.x, q.y, q.z); } add(g, role, joint); };
@@ -78,6 +78,8 @@ if(part==1.){R=rx(-sw*.5-.04);piv=vec3(-.158,1.362,0.);}
 else if(part==2.){R=rz(iMove.z*.35)*rx(sw*.5-.04-iMove.z*2.1+iMove.z*.16*sin(iMove.x*.5));piv=vec3(.158,1.362,0.);}
 else if(part==3.){R=rx(sw*.42);piv=vec3(-.09,.9,0.);}
 else if(part==4.){R=rx(-sw*.42);piv=vec3(.09,.9,0.);}
+else if(part==6.){R=rx(sw*.2);piv=vec3(-.09,.9,0.);}
+else if(part==7.){R=rx(-sw*.2);piv=vec3(.09,.9,0.);}
 else if(part==5.){R=ry(iMove.w)*rx(.03*sin(iMove.x*2.)*iMove.y);piv=vec3(0.,1.5,0.);}
 objectNormal=R*objectNormal;
 vTint=role<.5?iSkin:role<1.5?iCloth:role<2.5?iExtra:role<3.5?iHair:role<4.5?vec3(.87,.85,.8):role<5.8?vec3(.05,.035,.03):role<6.2?vec3(1.,.5,.16):role<6.8?vec3(.62,.45,.2):iSkin*vec3(.62,.42,.4);
@@ -112,11 +114,11 @@ if(part==1.&&(role>5.4&&role<6.2||role==5.&&position.y<.83))transformed=mix(R*(v
       const d = Math.hypot(o.x - p.x, o.z - p.z), up = Math.abs(o.y - y) > 1.2, want = awake(o, t);
       if (want !== o.on && o !== F.hold && (d > 45 || d > 9 && (o.x - camera.position.x) * dir.x + (o.z - camera.position.z) * dir.z < -2 || F.fresh)) o.on = !!want;
       o.c.r = o.on && !up ? .3 : -9; if (!o.on) continue;
-      if (d > 85) { if (o.loop) stepFolk(o, [], dt, T, { x: 1e4, z: 1e4 }); o.c.x = o.x; o.c.z = o.z; continue; }
+      if (d > (api.lite?.on ? 55 * api.lite.k : 85)) { if (o.loop) stepFolk(o, [], dt, T, { x: 1e4, z: 1e4 }); o.c.x = o.x; o.c.z = o.z; continue; }
       stepFolk(o, F.all, dt, T, { x: p.x, z: p.z, up }, o === F.hold); o.c.x = o.x; o.c.z = o.z;
       if (d < best && !up) { best = d; F.near = o; }
       const back = (o.x - camera.position.x) * dir.x + (o.z - camera.position.z) * dir.z < -2.5; if (back) continue;
-      const s = sets[o.type + (d > 13 ? 5 : 0)], i = s.n++; Q.setFromAxisAngle(UP, o.yaw); M.compose(P.set(o.x, o.y + .03, o.z), Q, S.setScalar(o.size)); s.mesh.setMatrixAt(i, M);
+      const s = sets[o.type + (d > (api.lite?.on ? 8 * api.lite.k : 13) ? 5 : 0)], i = s.n++; Q.setFromAxisAngle(UP, o.yaw); M.compose(P.set(o.x, o.y + .03, o.z), Q, S.setScalar(o.size)); s.mesh.setMatrixAt(i, M);
       s.at.iMove.setXYZW(i, o.phase, o.stride, o.type === 1 ? o.wave * .12 : o.wave, o.look); ['iSkin', 'iCloth', 'iExtra', 'iHair'].forEach((k, j) => s.at[k].setXYZ(i, o.tint[j].r, o.tint[j].g, o.tint[j].b));
       if (d < 40) F.shade.setMatrixAt(n++, M.makeScale(o.size, 1, o.size).setPosition(o.x, o.y + .055, o.z));
     }

@@ -3,8 +3,9 @@ import {versus} from './versus.js'
 // عشيرة الحجر: شاشة تخصيص البطل (أبطال أصليين من Tripo + حركات mocap + رسم أنمي)
 import * as THREE from 'three';
 import { initHandControl } from './handplay.js';
-import { VRS, VR_MODE, initVR } from './vr.js';
+import { VRS, VR_MODE, LOW_VR, initVR } from './vr.js';
 import { initQuality } from './quality.js';
+import { initLite, fuse } from './lite.js';
 import { initOffices, OFFICES } from './offices.js';
 import { initOpenWorld } from './openworld.js';
 import { initFolk } from './folk.js';
@@ -326,12 +327,15 @@ function rgbToHsv(r, g, b) {
   return [h, mx ? d / mx : 0, mx];
 }
 
+const lite = initLite({ on: VR_MODE, renderer, camera, G: { get pos() { return G.pos; }, get y() { return G.y; } }, VRS, low: LOW_VR });
+if (lite.dots) scene.add(lite.dots);
 const cache = {};
 let hero = null; // البطل الحالي
 const bootBar = $('bar').firstElementChild;
 async function getHero(id, showBoot) {
   if (cache[id]) return cache[id];
   const gltf = await loadHero(id, (g, t) => { if (showBoot && t) bootBar.style.width = Math.round(g / t * 100) + '%'; if (showBoot) $('bootp').textContent = 'نحمّل ' + CHARS[id].name + '… ' + Math.round(g / 1024) + ' ك.ب'; });
+  await lite.trim(id, gltf); await lite.slim(gltf, { swap: false });
   const clips = {};
   for (const c of gltf.animations) { c.name = c.name.replace(/\.\d+$/, ''); c.tracks = c.tracks.filter(t => !/\.scale$/.test(t.name)); inPlace(c); clips[c.name] = c; }
   let srcMat = null, img = null;
@@ -824,13 +828,17 @@ function makeDummy(x, z) {
   tgt.position.set(0, 1.08, 0.315); pivot.add(tgt);
   const arm = withOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.15, 8), woodM)); arm.rotation.z = Math.PI / 2; arm.position.y = 1.28; pivot.add(arm);
   const head = withOutline(new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 12), sackM)); head.position.y = 1.66; pivot.add(head);
+  // قطع الدمية ندمجها: الجسم رسمة وحدة والحد الأسود رسمة ثانية
+  const strawParts = [...pivot.children], allM = toon(0xffffff); allM.vertexColors = true; pivot.clear();
+  const one = withOutline(new THREE.Mesh(fuse(strawParts), allM)); one.children[0].geometry = fuse(strawParts.filter(o => o.children.length)); pivot.add(one);
+  if (VR_MODE) { one.children[0].visible = false; base.children[0].visible = false; }
   // شريط الصحة
   const bar = new THREE.Group(); bar.position.y = 2.15;
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.09), new THREE.MeshBasicMaterial({ color: 0x1a0f14, transparent: true, opacity: 0.8, depthWrite: false }));
   const fill = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.055), new THREE.MeshBasicMaterial({ color: 0xf2b84b, depthWrite: false }));
   fill.position.z = 0.001; bar.add(bg, fill); g.add(bar);
   g.visible = false; scene.add(g);
-  const d = { g, pivot, bar, fill, mats: [strawM, sackM], hp: 100, max: 100, tx: 0, tz: 0, vx: 0, vz: 0, flash: 0, dead: 0, pop: 1, r: 0.34, x, z };
+  const d = { g, pivot, bar, fill, mats: [allM], hp: 100, max: 100, tx: 0, tz: 0, vx: 0, vz: 0, flash: 0, dead: 0, pop: 1, r: 0.34, x, z };
   dummies.push(d); return d;
 }
 DUMMY_SPOTS.forEach(([x, z]) => makeDummy(x, z));
@@ -3036,6 +3044,7 @@ function arenaUpdate(dtReal) {
   key.position.set(G.pos.x + 4, 6, G.pos.z + 5); key.target.position.set(G.pos.x, 0, G.pos.z);
   // الدمى
   for (const d of dummies) {
+    if (lite.on && town.on && !offices.on) d.g.visible = Math.hypot(d.x - G.pos.x, d.z - G.pos.z) < 24 && lite.sees(d.x, d.z);
     if (d.dead) {
       d.dead -= dt;
       if (d.dead <= 0) { resetDummy(d); d.pop = 0; burst(new THREE.Vector3(d.x, 0.3, d.z), 24, 0xd9c19a, 2, 0.6, 3); }
@@ -4914,7 +4923,7 @@ function buildTown(){
  for(let [g,ls] of batches){
   const m=new THREE.InstancedMesh(g,mat,ls.length)
   ls.forEach(([matrix,c],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,c)})
-  m.receiveShadow=true;m.castShadow=true;m.computeBoundingSphere();group.add(m)
+  m.receiveShadow=true;m.castShadow=true;m.computeBoundingSphere();group.add(m);lite.adopt(m)
  }
  initLeaf(group);
  for(const [x,z] of [[0,-9],[14.78,-2],[-12.82,-11],[10,-20],[-22,-32],[0,-52],[0,-68]]){
@@ -4975,7 +4984,7 @@ function townTick(dt){
   G.y=l.y+(l.o.h-l.y)*sat(t,0,.57)+Math.sin(t*Math.PI)*3.1
   if(t===1){town.leap=null;G.lock=0;G.loco='';G.y=l.o.h;sfx('land');town.airStep=0}
  }
- if(!opening)folk.tick(Math.min(dt,.1),T,p,G.y,world.t,world.u.grade.value.y,camera)
+ if(!opening)folk.tick(Math.min(dt,.1),T,p,G.y,world.t,world.u.grade.value.y,lite.on?lite.eye:camera);if(lite.on)lite.update()
  world.tick(dt,p,G.y,T,town.g.visible&&!vortex&&!opening)
  town.mural.position.copy(p);town.mural.position.y=0
  for(let [j,n] of town.folks.entries()){
@@ -5037,7 +5046,7 @@ function townLight(){
  Object.assign(key.shadow.camera,{left:-17,right:17,top:17,bottom:-17,far:69});key.shadow.camera.updateProjectionMatrix();world.light()
 }
 const world=initOpenWorld({scene,SUN,hemi,key,rimL,bloom,town,wallet:()=>wallet(),persist,earn:n=>earn(n),toast,banner,burst,sfx,AR,floor:townFloor,$,skipped:()=>folk.fresh=true,visit:k=>visit(k)})
-const folk=initFolk({W,openDlg,closeDlg(){W.dlg=null;$('dlg').hidden=true},side:()=>wallet().side})
+const folk=initFolk({lite,W,openDlg,closeDlg(){W.dlg=null;$('dlg').hidden=true},side:()=>wallet().side})
 const offices=initOffices({quest:k=>world.quest(k),scene,town,figure,relax,loadL,labelL,openDlg,W,hemi,key,rimL,bloom,townLight,VR:VR_MODE,
  place(x,z,coll,face=Math.PI){
   COLS=coll||town.coll;if(coll)dummies.forEach(d=>d.g.visible=false)
@@ -5107,13 +5116,15 @@ async function plantAssets(){
      parts.push({geo,mat,leaves})
    })
    for(const {geo} of parts)geo.translate(-(xmin+xmax)/2,-bounds.min.y,-(zmin+zmax)/2).scale(1/height,1/height,1/height)
+   if(lite.on)for(const {mat} of parts)await lite.shrink(mat.map,512)
    woods.templates[name]=parts
   }))
  }
 }
 function scatterTrees(parent,plants){
  const batches=new Map()
- for(let type=1;type<=3;type++)for(let level=0;level<3;level++){
+ if(lite.on)for(let type=1;type<=3;type++)woods.templates[type*10+3]??=lite.billboard(woods.templates[type*10],type)
+ for(let type=1;type<=3;type++)for(let level=0;level<(lite.on?4:3);level++){
    const name=type*10+level
    const members=woods.templates[name].map(({geo,mat,leaves})=>{
     const inst=new THREE.InstancedMesh(geo,mat,plants.length)
@@ -5134,15 +5145,15 @@ function updateWoods(){
  woods.wind.value=T
  camera.updateMatrixWorld();leafFrustum.setFromProjectionMatrix(leafProj.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
  for(let batch of woods.sets){
-  if(!batch.parent.visible)continue
+  if(!batch.parent.visible||lite.on&&!lite.turned(batch))continue
   const {plants,batches}=batch
   for(let ls of batches.values())for(let {inst} of ls)inst.count=0
   for(let p of plants){
-   const d=Math.hypot(camera.position.x-p.x,camera.position.z-p.z)
+   const d=lite.on?lite.dist(p.x,p.z):Math.hypot(camera.position.x-p.x,camera.position.z-p.z)
    if(d>(p.z<-95?184:116)||d<1.22&&camera.position.y>p.h*.32)continue
    leafBound.center.set(p.x,p.h*.53,p.z);leafBound.radius=p.h*.92
-   if(d>18&&!leafFrustum.intersectsSphere(leafBound))continue
-   let k=d<15?0:d<33?1:2
+   if(lite.on?!lite.sees(p.x,p.z,p.h*.6):d>18&&!leafFrustum.intersectsSphere(leafBound))continue
+   let k=lite.on?(d<7*lite.k?0:d<15*lite.k?1:d<32*lite.k?2:3):d<15?0:d<33?1:2
    for(let {inst,leaves} of batches.get(10*p.type+k)){
     inst.setMatrixAt(inst.count,p.matrix);if(leaves)inst.setColorAt(inst.count,p.tint);inst.count++
    }
@@ -5175,7 +5186,7 @@ const pathL=['naruto','sasuke','shadow','momo','moon']
 function goalL(){return pathL.find(k=>!wallet().flags[k])}
 function earn(n){wallet().cash+=n;lf.last=n;persist();toast('+'+AR(n)+' ريو   •   الرصيد '+AR(wallet().cash))}
 function prize(){let k=L.active?'moon':lf.battle;if(k)wallet().flags[k]=true;earn(k?stops[k][4]:R.boss?200:65)}
-function loadL(k){return lf.loads[k]??=new GLTFLoader().loadAsync(typeof EXTRA==='undefined'?'leaf/'+k+'.glb':EXTRA[k])}
+function loadL(k){return lf.loads[k]??=new GLTFLoader().loadAsync(typeof EXTRA==='undefined'?'leaf/'+k+'.glb':EXTRA[k]).then(async g=>{if(k!=='village'&&k!=='house')await lite.trim(k,g);return lite.slim(g,{swap:k!=='gojo'})})}
 function figure(k,asset,height){
  let g=SkeletonUtils.clone(asset.scene),a=new THREE.Group()
  if(k==='momo'){
@@ -5256,7 +5267,7 @@ function initLeaf(group){
  m.position.set(x,0,z);group.add(m);lf.patrols.push({x,z,walk,m,mix})
  }
  })
- lf.village=loadL('village').then(a=>{let m=a.scene;m.scale.setScalar(54);m.position.set(125,16.76,181);group.add(m);heights(m);lf.district=m
+ lf.village=loadL('village').then(a=>{let m=a.scene;m.scale.setScalar(54);m.position.set(125,16.76,181);group.add(m);heights(m);lite.trim('village',a);lf.district=m
  // Use the old town mesh a second time along the axis of the main street.
  const heightside=m.clone(true);heightside.name='Hokage Heights';heightside.scale.set(62,78,62)
  heightside.position.set(-158,23.9,6);group.add(heightside);lf.heightside=heightside
@@ -5281,25 +5292,26 @@ function initLeaf(group){
  }
  let facades=lf.facades=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({map:mesh.material.map,side:2}),houses.length)
  houses.forEach(([x,z,w,r],i)=>facades.setMatrixAt(i,new THREE.Matrix4().compose(xyz(x,0,z),new THREE.Quaternion().setFromAxisAngle(xyz(0,1,0),r),xyz(w/width,w/width,w/width))))
- facades.castShadow=facades.receiveShadow=true;facades.frustumCulled=false;group.add(facades)
+ facades.castShadow=facades.receiveShadow=true;facades.frustumCulled=false;group.add(facades);lite.houses(facades)
  })
 }
 function leafHUD(){
- let p=G.pos,k=goalL(),w=wallet(),near=null,best=3.6
+ let p=G.pos,k=goalL(),w=wallet(),near=null,best=3.6,feet=[[G.pos.x,townFloor(G.pos.x,G.pos.z),G.pos.z]]
  $('coinsL').textContent=AR(w.cash)+' ريو'
  $('taskL').textContent=k?stops[k][2]+'  •  '+AR(Math.round(Math.hypot(stops[k][0]-p.x,stops[k][1]-p.z)))+' م':'اكتمل عهد المعلّم'
  for(let a of lf.actors){
  let d=Math.hypot(a.x-p.x,a.z-p.z);a.tag.visible=a.mark.visible=d<22
  if(d<best&&G.y<2){near=a.k;best=d}
- if(a.m){a.m.visible=d<47;a.m.rotation.y=turnTo(a.m.rotation.y,Math.atan2(p.x-a.x,p.z-a.z),Math.min(1,(T-(a.t??T))*5));a.m.position.y=a.k==='momo'?.24*(1+Math.sin(T*2)):0
+ if(a.m){a.m.visible=d<lite.range(47)&&(!lite.on||d<(a.k==='shadow'?26:34)*lite.k&&lite.sees(a.x,a.z,2));if(a.m.visible&&lite.on)feet.push([a.x,0,a.z]);a.m.rotation.y=turnTo(a.m.rotation.y,Math.atan2(p.x-a.x,p.z-a.z),Math.min(1,(T-(a.t??T))*5));a.m.position.y=a.k==='momo'?.24*(1+Math.sin(T*2)):0
  a.m.scale.y=(a.h0??=a.m.scale.y)*(1+.003*Math.sin(T*2.7+a.x));a.mix?.update(Math.min(.06,T-(a.t??T)));a.t=T}
  }
  for(let {m,mix,x,z,walk} of lf.patrols||[]){
- m.visible=Math.hypot(p.x-x,p.z-z)<31
- if(!m.visible)continue
+ m.visible=Math.hypot(p.x-x,p.z-z)<lite.range(31)&&(!lite.on||lite.sees(x,z,7))
+ if(!m.visible)continue;if(lite.on)feet.push([x,0,m.position.z])
  m.position.z=z+walk*6*Math.sin(T*.35);m.rotation.y=walk?(walk*Math.cos(T*.35)>0?0:Math.PI):Math.atan2(p.x-x,p.z-z)
  mix.update(Math.min(.06,T-(m.userData.prevT??T)));m.userData.prevT=T
  }
+ if(lite.on)lite.shades(offices.on?[]:feet)
  if(!near&&folk.near&&!W.dlg){near='folk';stops.folk=[folk.near.x,folk.near.z,folk.near.name,'كلّم '+folk.near.name,0]}
  lf.near=near;$('nearL').textContent=near?'R  •  '+stops[near][3]+'  △':''
 }
@@ -6021,7 +6033,7 @@ function autumn(group){
 
 const _sh = new THREE.Vector3();
 renderer.setAnimationLoop(() => {
-  clock.update(); const rawDt = clock.getDelta(), dt = Math.min(0.05, rawDt); T += dt; window.__q?.frame(rawDt, VRS.on, !!(hero && G.on && !opening && !lf.busy && $('journal').hidden && doors.hidden));
+  clock.update(); const rawDt = clock.getDelta(), dt = Math.min(0.05, rawDt); T += dt; if (lite.on) lite.frame(rawDt, window.__vrSession?.frameRate || 72); window.__q?.frame(rawDt, VRS.on, !!(hero && G.on && !opening && !lf.busy && $('journal').hidden && doors.hidden));
   if(opening){town.wind?.();filmFrame(rawDt);return}
   pollPad();if(VRS.on)VRS.update();if(lf.busy||!$('journal').hidden||!doors.hidden){if(VRS.on)VRS.render();return}leafFrame(dt);gateUpdate(dt);
   if (G.on && hero) {

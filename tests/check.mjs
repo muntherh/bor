@@ -50,6 +50,13 @@ assert.equal(w.v,0);assert(Math.hypot(w.x-me.x,w.z-me.z)>.6,'walked into the pla
 assert(!all.some(p=>p.type===4&&K.awake(p,.75)));assert(all.filter(p=>K.awake(p,.75)).length>=12);assert(all.every(p=>K.awake(p,.3)));
 for(const p of all)for(const t of [.1,.3,.5,.8])for(const side of [{done:[],on:null},{done:['maple','rain','candle','rock','white'],on:null},{done:['rain'],on:{id:'rock'}}])for(let i=0;i<4;i++)assert(K.linesFor(p,t,side).every(l=>typeof l==='string'&&l.length>2));
 console.log('Villagers:',all.length,'closest pair',tight.toFixed(2),'m, day/night and dialogue OK')}
+// تخفيف النظارة: كل فهرس داخل حدود رؤوس المجسّم الأصلي، والعدد أقل
+{const t=JSON.parse(readFileSync('game/lite/lite.json')),b=readFileSync('game/lite/lite.bin');let was=0,now=0;
+for(const [n,lv] of Object.entries(t)){let g;try{g=readFileSync('game/leaf/'+n+'.glb')}catch{g=Buffer.from(JSON.parse(readFileSync('game/assets/'+n+'.json')).glb,'base64')}
+const j=JSON.parse(g.toString('utf8',20,20+g.readUInt32LE(12)));
+for(const h of lv)for(const [k,[at,len,big]] of Object.entries(h)){const [m,p]=k.split('_').map(Number),q=j.meshes[m].primitives[p],nv=j.accessors[q.attributes.POSITION].count,full=j.accessors[q.indices??q.attributes.POSITION].count;
+assert.equal(len%3,0);assert.ok(len<=full&&at+len*(big?4:2)<=b.length,n+' '+k);for(let i=0;i<len;i++)assert.ok((big?b.readUInt32LE(at+i*4):b.readUInt16LE(at+i*2))<nv,n+' index');was+=full/3;now+=len/3}}
+console.log('Headset models:',Math.round(was),'->',Math.round(now),'triangles, indices OK')}
 const proc=spawn(process.execPath,['studio.mjs'],{env:{...process.env,PORT:'8164'},stdio:['ignore','pipe','inherit']});
 try{
  await once(proc.stdout,'data');

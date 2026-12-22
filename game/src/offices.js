@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { fuse } from './lite.js';
 
 const box = (x, z, hx, hz, a = 0) => ({ x, z, hx, hz, c: Math.cos(a), s: Math.sin(a), R: Math.hypot(hx, hz) });
 export const OFFICES = {
@@ -151,6 +152,7 @@ export function initOffices(api) {
       c.fillStyle = S.ink; c.font = 'bold 76px Tajawal, Tahoma, Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillText(D.label + '  •  ' + D.who.name, 384, 84, 710);
       const t = new THREE.CanvasTexture(sign); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
       const board = new THREE.Mesh(new THREE.PlaneGeometry(2.5, .52), new THREE.MeshBasicMaterial({ map: t })); board.position.set(0, 3.02, .29); g.add(board);
+      for (const mats of [[wood, red, gold, ...g.children.map(o => o.material).filter(m => m.isMeshLambertMaterial)], [paper]]) { const list = g.children.filter(o => o !== board && mats.includes(o.material)); g.remove(...list); const K = mats[0].isMeshLambertMaterial ? THREE.MeshLambertMaterial : THREE.MeshBasicMaterial, one = new THREE.Mesh(fuse(list), new K({ vertexColors: true })); one.castShadow = one.receiveShadow = K === THREE.MeshLambertMaterial; g.add(one); }
       g.position.set(D.door[0], 0, D.door[1]); g.rotation.y = D.turn || 0; group.add(g); addActor(k, D);
     }
   };
