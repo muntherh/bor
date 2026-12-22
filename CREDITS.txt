@@ -13,3 +13,6 @@ Models supplied by the user. Adaptations include conversions from FBX, texture c
 game/leaf/sage.glb {'author': 'itadorisenpai76 (https://sketchfab.com/itadorisenpai76)', 'license': 'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)', 'source': 'https://sketchfab.com/3d-models/jump-force--uchiha-madara---3d-model-by-misakimo-d60bca8d94df482bbea228e59ab3faca', 'title': 'jump_force__uchiha_madara___3d_model_by_misakimo'}
 game/leaf/deku.glb and itachi.glb adapted from uploaded FBX packs, user supplied. Jump Force Madara adapted with texture compression and in-game pose retargeting.
 game/leaf/gojo.glb — Tripo model 5770bf06-560d-4554-9fea-3840598b4fed.glb supplied by the user. Simplified with meshoptimizer. Runtime rig in bindSix.
+
+game/offices/maple.glb (مكتب القيقب) — تصميم أصلي لهذا المشروع، مبني بالكود في blender/office_maple.py وblender/office_kit.py. كل الخامات مولّدة رقميًا. لا أصول خارجية. الشخصية داخل المكتب هي game/leaf/naruto.glb المذكورة أعلاه بترخيصها CC-BY-NC-4.0.
+game/three/addons/libs/draco — Google Draco decoder, Apache-2.0 (مرفق مع three.js).

@@ -300,7 +300,7 @@ export function initVR(api) {
     V.menuBtn = menuBtn;
     if (menuBtn && !openMenu() && G.on) { api.travel?.(); buzz(L, 0.4, 30); V.prev.left = ln; V.prev.right = rn; return; }
     if (menuInput(rd, ld, L, R)) { V.prev.left = ln; V.prev.right = rn; if (performance.now() - V.hudT > 150) { V.hudT = performance.now(); drawHud(); } return; }
-    if (inWorld() && W.dlg) { if (rd(0) || rd(4) || ld(4)) nextDlg(); }
+    if (W.dlg) { if (rd(0) || rd(4) || ld(4)) nextDlg(); }
     else if (G.on) {
       if (mod) {
         if (rd(0)) { slotTech(0); buzz(R); } if (rd(1)) { slotTech(1); buzz(R); }

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { initHandControl } from './handplay.js';
 import { VRS, VR_MODE, initVR } from './vr.js';
 import { initQuality } from './quality.js';
+import { initOffices, OFFICES } from './offices.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -1222,10 +1223,10 @@ document.addEventListener('keydown', e => {
   if (!G.on || e.target.tagName === 'INPUT') return;
   keys[e.code] = true;
   if(town.on&&town.sitting&&['Space','Enter','KeyE','KeyJ'].includes(e.code)){town.stand=true;e.preventDefault();return}
-  if(town.on&&e.code==='KeyE'){climb();return}
+  if(town.on&&e.code==='KeyE'&&!W.dlg){climb();return}
   if(town.on&&e.code==='KeyB'&&!G.lock&&!G.atk){enterTown();return}
   if (e.repeat) return;
-  if (G.world && W.dlg && (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter')) { e.preventDefault(); nextDlg(); return; }
+  if (W.dlg && (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter')) { e.preventDefault(); nextDlg(); return; }
   if (e.code === 'Space') { e.preventDefault(); jump(); }
   else if (e.code === 'KeyE' && G.world) interact();
   else if (e.code === 'KeyJ') startAttack('punch');
@@ -1242,7 +1243,7 @@ let pd = null;
 canvas.addEventListener('pointerdown', e => { pd = { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button }; });
 canvas.addEventListener('pointerup', e => {
   if (!G.on || !pd) return;
-  if (Math.hypot(e.clientX - pd.x, e.clientY - pd.y) < 7 && performance.now() - pd.t < 300) { if (G.world && W.dlg) nextDlg(); else startAttack(pd.b === 2 ? 'kick' : 'punch'); }
+  if (Math.hypot(e.clientX - pd.x, e.clientY - pd.y) < 7 && performance.now() - pd.t < 300) { if (W.dlg) nextDlg(); else startAttack(pd.b === 2 ? 'kick' : 'punch'); }
   pd = null;
 });
 canvas.addEventListener('contextmenu', e => { if (G.on) e.preventDefault(); });
@@ -2917,7 +2918,7 @@ function pollPad() {
     if (down(9)) startDuel();
     if (down(4) || down(5)) { const ids = Object.keys(HEROES); const n = ids[(ids.indexOf(S.hero) + (down(5) ? 1 : ids.length - 1)) % ids.length]; setHero(n).then(() => toast(HEROES[n].name + ' جاهز')); }
   } else {
-    if (G.world && W.dlg) { if (down(0) || down(1)) nextDlg(); }
+    if (W.dlg) { if (down(0) || down(1)) nextDlg(); }
     else if (PAD.l1) { if (down(2)) slotTech(0); if (down(3)) slotTech(1); if (down(1)) slotTech(2); if (down(0)) slotTech(3); if (down(5)) startUlt(); }
     else { if (down(0) && !(G.world && interact())) jump(); if (down(2)) startAttack('punch'); if (down(3)) startAttack('kick'); if (down(1)) startAttack('flip'); }
     if(down(14))cast(false);if(down(15))cast(true);if(down(12))useHeal();if(down(13))startAttack('blast');
@@ -3079,7 +3080,7 @@ function arenaUpdate(dtReal) {
   updPowers(dt, dtReal);
   if (G.world) worldLate(dtReal);
   if(town.on){
-    key.position.set(G.pos.x-14,G.y+21,G.pos.z+10);key.target.position.set(G.pos.x,G.y,G.pos.z)
+    key.position.set(G.pos.x+SUN.x,G.y+SUN.y,G.pos.z+SUN.z);key.target.position.set(G.pos.x,G.y,G.pos.z)
     let old=town.elev;town.elev=THREE.MathUtils.damp(old,G.y,10,dtReal)
     controls.target.y=1.28+town.elev;camera.position.y+=town.elev-old
     ring.position.y=G.y+.02
@@ -4665,7 +4666,13 @@ function buildTown(){
  float cloud=smoothstep(.02,.22,n*.36+.09-abs(p.y-.21)*1.19);
  sky=texture2D(mountains,vec2(1.-abs(fract(a/3.14159+.25)*2.-1.),clamp(.242+asin(p.y)*1.04,.001,.999))).rgb;
  float coverage=edge*(1.-smoothstep(.83,1.,v))*smoothstep(-.04,.015,v);
- vec3 c=mix(sky,pic,coverage*(1.-smoothstep(.0,.1,1.-abs(p.x))));gl_FragColor=vec4(c,1.);
+ vec3 c=mix(sky,pic,coverage*(1.-smoothstep(.0,.1,1.-abs(p.x))));
+ // تدرّج الغروب: ذهبي عند الأفق، وردي، ثم بنفسجي فوق، مع وهج الشمس
+ float hz=1.-smoothstep(-.02,.62,p.y),lum=dot(c,vec3(.3,.59,.11));
+ vec3 dusk=mix(vec3(.40,.36,.66),vec3(1.12,.62,.44),smoothstep(0.,.62,hz));dusk=mix(dusk,vec3(1.3,.86,.46),smoothstep(.62,1.,hz));
+ c=mix(c,(.25+lum*1.05)*dusk,.66);
+ float s=max(dot(p,normalize(vec3(-19.,6.2,13.))),0.);c+=vec3(1.,.62,.28)*(pow(s,9.)*.34+pow(s,90.)*.5)+vec3(1.,.9,.66)*smoothstep(.9988,.9994,s);
+ gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  }`}))
  group.add(mural);town.mural=mural
@@ -4907,6 +4914,7 @@ function buildTown(){
  }
 }
 function townFloor(x,z){
+ if(offices.on)return 0
  let h=terrainY(x,z)
  if(z<-96&&x<110&&lf.heightside){
   const hill=lf.heightside
@@ -4917,6 +4925,7 @@ function townFloor(x,z){
  return h
 }
 function townWalk(){
+ if(offices.on){offices.walk(G.pos);if(!G.air)G.y=0;return}
  let p=G.pos
  p.x=THREE.MathUtils.clamp(p.x,-153,360);p.z=THREE.MathUtils.clamp(p.z,p.x<85&&p.x>-148?-292:-125,99)
  for(let o of town.blocks){
@@ -4931,6 +4940,7 @@ function townWalk(){
  if(!G.air)G.y=h
 }
 function climb(){
+ if(offices.on)return
  if(!town.on||G.lock||G.atk||G.ko||vortex||G.duel)return
  let look=moveInput();if(look.lengthSq()<.01)look.copy(controls.target).sub(camera.position).setY(0)
  look.normalize()
@@ -4945,7 +4955,9 @@ function climb(){
  G.lock=1;G.heading=Math.atan2(best.x-G.pos.x,best.z-G.pos.z);G.vel.set(0,0,0);G.air=false;G.vy=0
  playOn(hero,G,'jump',{once:true,ts:.73,from:.41,fade:.14});sfx('wind')
 }
-function townTick(dt){town.wind?.();leafHUD();
+function townTick(dt){
+ if(offices.on){offices.tick(G.pos,T,G.y);const n=offices.near;lf.near=n;$('nearL').textContent=n?'R  •  '+offices.text()+'  △':'';$('townName').textContent=OFFICES[offices.on].label;$('tdist').textContent='';G.lock=W.dlg?1:0;return}
+ town.wind?.();leafHUD();
  const p=G.pos,l=town.leap
  if(l){
   const t=Math.min(1,l.t+=dt/1.05),w=sat(t,.14,1)
@@ -4998,6 +5010,22 @@ function seated(dt){
   toast('قفزتان بالمسافة أو ✕  •  واجه مبنى واضغط E أو R3 للصعود')
  }
 }
+// غروب ذهبي: شمس واطية دافئة، وظل بنفسجي ناعم
+const SUN=xyz(-19,13.5,13)
+function townLight(){
+ town.g.visible=true;dummies.forEach(d=>d.g.visible=true)
+ COLS=town.coll;scene.fog=new THREE.FogExp2(0xf2b48c,.0036)
+ hemi.color.set(0xffdcc0);hemi.groundColor.set(0x77608c);hemi.intensity=1.42;key.color.set(0xffb066);key.intensity=3.1;rimL.color.set(0x9a9cff);rimL.intensity=.62;bloom.strength=.22
+ key.shadow.radius=3.5
+ Object.assign(key.shadow.camera,{left:-17,right:17,top:17,bottom:-17,far:69});key.shadow.camera.updateProjectionMatrix()
+}
+const offices=initOffices({scene,town,figure,loadL,labelL,openDlg,W,hemi,key,rimL,bloom,townLight,VR:VR_MODE,
+ place(x,z,coll){
+  COLS=coll||town.coll;if(coll)dummies.forEach(d=>d.g.visible=false)
+  G.pos.set(x,0,z);G.y=0;town.elev=0;G.air=false;G.vel.set(0,0,0);G.heading=Math.PI;document.body.classList.toggle('office',!!coll);G.vy=0;G.atk=null;G.queue=null;G.loco='';G.lock=0
+  hero.root.position.copy(G.pos);controls.maxDistance=coll?3.4:12;camBehind()
+  if(coll){camera.position.set(x+.75,1.9,z+2.35);controls.target.set(x,1.28,z)}
+ }})
 function enterTown(){
  if(!hero)return
  enterArena();buildTown();town.on=town.g.visible=true
@@ -5007,18 +5035,17 @@ function enterTown(){
  $('toast').classList.remove('show')
  document.body.classList.add('town');$('res').hidden=true
  ARENA_OBJS.forEach(m=>m.visible=false);scene.children[0].visible=false
- COLS=town.coll;scene.fog=new THREE.FogExp2(0xffead2,.00225)
- hemi.color.set(0xfff7ea);hemi.groundColor.set(0x998094);hemi.intensity=1.76;key.color.set(0xffe3b5);key.intensity=2.12;rimL.intensity=.72;bloom.strength=.16
- Object.assign(key.shadow.camera,{left:-17,right:17,top:17,bottom:-17,far:69});key.shadow.camera.updateProjectionMatrix()
+ townLight()
  camera.fov=55;controls.minDistance=1.6;controls.maxDistance=12;resize()
  dummies.forEach((d,i)=>{let x=(i%2?1:-1)*(i<2?4.46:7.36),z=[-3,-3,2,2,-5,-5][i];placeDummy(d,x,z,0,2)})
  townTick(0);camBehind();camera.position.y=1.52;controls.target.y=1.28;controls.update();leafHUD()
 }
 function quitTown(){
  if(!town.on)return
+ offices.leaveQuiet()
  town.on=town.g.visible=false;town.leap=null;town.sitting=0;G.lock=0;controls.enabled=true
  document.body.classList.remove('town','seated');ARENA_OBJS.forEach(m=>m.visible=true);scene.children[0].visible=true
- scene.fog=ARENA_FOG;COLS=ACOL;hemi.intensity=.9;hemi.color.set(0xffc9a8);hemi.groundColor.set(0x3a2a40);key.color.set(0xffd2a0);key.intensity=2.6;rimL.intensity=2.2;bloom.strength=.45
+ rimL.color.set(0x8fb6ff);key.shadow.radius=1;scene.fog=ARENA_FOG;COLS=ACOL;hemi.intensity=.9;hemi.color.set(0xffc9a8);hemi.groundColor.set(0x3a2a40);key.color.set(0xffd2a0);key.intensity=2.6;rimL.intensity=2.2;bloom.strength=.45
  Object.assign(key.shadow.camera,{left:-4,right:4,top:4,bottom:-4,far:20});key.shadow.camera.updateProjectionMatrix()
 }
 $('rise').onclick=()=>town.stand=true
@@ -5122,7 +5149,8 @@ const stops={
  moon:[-3.3,-52,'مادارا','قمر الدم',450],
  east:[76,0,'حي النهر','طريق البلدة القديمة',0],
  old:[241,25,'البلدة القديمة','جولة فوق الأسطح',0],
- gate:[0,47,'البوابة الكبرى','بداية الطريق',0]
+ gate:[0,47,'البوابة الكبرى','بداية الطريق',0],
+ ...Object.fromEntries(Object.entries(OFFICES).map(([k,o])=>[k,[...o.door,o.label,'ادخل المكتب',0]]))
 }
 const pathL=['naruto','sasuke','shadow','momo','moon']
 function goalL(){return pathL.find(k=>!wallet().flags[k])}
@@ -5192,6 +5220,10 @@ function initLeaf(group){
  if(k==='shadow'){let mix=info.mix=new THREE.AnimationMixer(m);mix.clipAction(asset.animations.find(a=>a.name==='Idle')).play()}
  }).catch(console.error)
  }
+ offices.gates(group,(k,D)=>{
+ const mark=new THREE.Mesh(new THREE.RingGeometry(.83,.925,44),new THREE.MeshBasicMaterial({color:0xff9a4a,side:2})),tag=labelL(D.label)
+ mark.rotation.x=-Math.PI/2;mark.position.set(D.door[0],.045,D.door[1]+1.1);tag.position.set(D.door[0],4.1,D.door[1]);group.add(mark,tag);lf.actors.push({k,x:D.door[0],z:D.door[1]+1.1,tag,mark})
+ })
  loadL('shadow').then(a=>{
  lf.patrols=[]
  for(let [x,z,walk] of [[-5.7,19,0],[5.7,19,0],[-2.1,-27,1],[2.1,-34,-1],[71,-20,1],[-74,-20,-1]]){
@@ -5226,12 +5258,12 @@ function initLeaf(group){
  })
 }
 function leafHUD(){
- let p=G.pos,k=goalL(),w=wallet(),near=null
+ let p=G.pos,k=goalL(),w=wallet(),near=null,best=3.6
  $('coinsL').textContent=AR(w.cash)+' ريو'
  $('taskL').textContent=k?stops[k][2]+'  •  '+AR(Math.round(Math.hypot(stops[k][0]-p.x,stops[k][1]-p.z)))+' م':'اكتمل عهد المعلّم'
  for(let a of lf.actors){
  let d=Math.hypot(a.x-p.x,a.z-p.z);a.tag.visible=a.mark.visible=d<22
- if(d<3.6&&G.y<2)near=a.k
+ if(d<best&&G.y<2){near=a.k;best=d}
  if(a.m){a.m.visible=d<47;a.m.rotation.y=turnTo(a.m.rotation.y,Math.atan2(p.x-a.x,p.z-a.z),Math.min(1,(T-(a.t??T))*5));a.m.position.y=a.k==='momo'?.24*(1+Math.sin(T*2)):0
  a.m.scale.y=(a.h0??=a.m.scale.y)*(1+.003*Math.sin(T*2.7+a.x));a.mix?.update(Math.min(.06,T-(a.t??T)));a.t=T}
  }
@@ -5270,9 +5302,17 @@ function shop(msg=''){
  }]
  }),['شوريكن سداسي',w.six?'مجهّز  •  ضرر ٢٤':'٦٠ ريو  •  ضرر ٢٤',()=>{if(!w.six&&w.cash>=60){w.cash-=60;w.six=true;persist()}shop(w.six?'الشوريكن السداسي مجهّز':'رصيدك ما يكفي')}],['رجوع','الرحلات',book]])
 }
-function warpL(x,z){G.pos.set(x,0,z);G.y=townFloor(x,z);town.elev=G.y;G.air=false;G.vel.set(0,0,0);G.heading=Math.PI;G.vy=0;G.atk=null;G.queue=null;G.loco='';hero.root.position.copy(G.pos).setY(G.y);camBehind();if(x>117||z<-96){camera.position.y=G.y+4;controls.target.y=G.y+.8}leafHUD()}
+function warpL(x,z){if(offices.leaveQuiet())townLight();G.pos.set(x,0,z);G.y=townFloor(x,z);town.elev=G.y;G.air=false;G.vel.set(0,0,0);G.heading=Math.PI;G.vy=0;G.atk=null;G.queue=null;G.loco='';hero.root.position.copy(G.pos).setY(G.y);camBehind();if(x>117||z<-96){camera.position.y=G.y+4;controls.target.y=G.y+.8}leafHUD()}
 async function visit(k){
  if(!town.on||G.lock||vortex||lf.busy)return
+ if(k==='exit'){offices.leave();toast('قرية الورق');return}
+ if(k==='talk')return offices.talk()
+ if(offices.has(k)){
+  if(offices.on===k)return
+  lf.busy=true;toast('نفتح '+OFFICES[k].label+'…')
+  try{await offices.enter(k);banner(OFFICES[k].label,OFFICES[k].note,'gold')}catch(e){console.error(e);toast('تعذّر فتح المكتب')}finally{lf.busy=false}
+  return
+ }
  if(k==='moon')return challenge(k)
  if(k==='old')await lf.village
  if(['deku','itachi','kurama'].includes(k))return challenge(k);let [x,z,n,s,r]=stops[k];warpL(x,z+(r||k==='shop'||k==='naruto'?2.7:0))
@@ -5533,7 +5573,7 @@ function mapBook(){if(G.atk?.limit===4)return;
  if(!G.on||lf.busy||vortex||town.leap||G.ko||G.duel&&R.ko||W.cine||W.dlg||W.loading)return
  if(!$('journal').hidden)return shut()
  closeDoors()
- let entries=[['بوابة الورق','العودة للمدينة',()=>go('gate')],['مادارا','قمر الدم  •  7',()=>go('moon')],['كوراما','نار وكرة طاقة',()=>go('kurama')],['ميدوريا','تحدّي ديكو',()=>go('deku')],['إيتاتشي','ساحة التشونين',()=>go('itachi')],['ساسكي','تدريب النهر',()=>go('sasuke')],['مقاتل الظل','اختبار التشونين',()=>go('shadow')],['موموشيكي','المدرجات',()=>go('momo')],['البلدة القديمة','فوق الأسطح',()=>go('old')],['مبنى المجلس','وسط القرية',()=>go('hall')],['سوق السيوف','تجهيز وشراء',()=>go('shop')],['ناروتو','ابدأ المهام',()=>go('naruto')],['حي النهر','الطريق الشرقي',()=>go('east')],['الحي الغربي','البيوت الجديدة',()=>go('west')],['ساحة الدمى','تدريب حر',()=>go('arena')],['نزال حر','مواجهة سريعة',()=>go('duel')],...Object.entries(ZONES).map(([k,z])=>[z.name,'وادي الصقور',()=>go('w:'+k)])]
+ let entries=[['بوابة الورق','العودة للمدينة',()=>go('gate')],...Object.entries(OFFICES).map(([k,o])=>[o.label,o.note,()=>go(k)]),['مادارا','قمر الدم  •  7',()=>go('moon')],['كوراما','نار وكرة طاقة',()=>go('kurama')],['ميدوريا','تحدّي ديكو',()=>go('deku')],['إيتاتشي','ساحة التشونين',()=>go('itachi')],['ساسكي','تدريب النهر',()=>go('sasuke')],['مقاتل الظل','اختبار التشونين',()=>go('shadow')],['موموشيكي','المدرجات',()=>go('momo')],['البلدة القديمة','فوق الأسطح',()=>go('old')],['مبنى المجلس','وسط القرية',()=>go('hall')],['سوق السيوف','تجهيز وشراء',()=>go('shop')],['ناروتو','ابدأ المهام',()=>go('naruto')],['حي النهر','الطريق الشرقي',()=>go('east')],['الحي الغربي','البيوت الجديدة',()=>go('west')],['ساحة الدمى','تدريب حر',()=>go('arena')],['نزال حر','مواجهة سريعة',()=>go('duel')],...Object.entries(ZONES).map(([k,z])=>[z.name,'وادي الصقور',()=>go('w:'+k)])]
  if(town.on)entries.splice(1,0,['حيّ الجبل','أسطح القرية القديمة خلف المجلس',async()=>{shut();await lf.village;const a=lf.heightside;if(a&&town.on)warpL(a.position.x+(stops.old[0]-125)*a.scale.x/54,a.position.z+(stops.old[1]-181)*a.scale.z/54)}])
  if(!VR_MODE&&town.on){
  entries.splice(1,0,['عرض القرية','إعادة الافتتاحية',()=>{shut();warpL(0,47);beginIntro()}])
@@ -6014,9 +6054,9 @@ renderer.setAnimationLoop(() => {
     let delta=townEye.clone().sub(dest)
     for(let i=1;i<=26;i++){
       let p=dest.clone().addScaledVector(delta,i/26)
-      if(townFloor(p.x,p.z)>p.y-.45){
+      if(offices.on?offices.out(p):townFloor(p.x,p.z)>p.y-.45){
        camera.position.copy(dest).addScaledVector(delta,Math.max(.21,(i-1)/26))
-       camera.position.y+=.19
+       if(!offices.on)camera.position.y+=.19
        break
       }
     }
@@ -6031,11 +6071,11 @@ renderer.setAnimationLoop(() => {
 // ---------- الجودة التلقائية ----------
 window.__q = initQuality({ renderer, scene, composer, bloom, shadowLight: key, resize, toast, $ });
 // ---------- تحكم اليد بالكاميرا ----------
-window.__hand = initHandControl({ G, $, toast, startAttack, slotTech, startUlt, jump, canAct: () => G.on, onDialog: () => { if (G.world && W.dlg) { nextDlg(); return true; } return false; } });
+window.__hand = initHandControl({ G, $, toast, startAttack, slotTech, startUlt, jump, canAct: () => G.on, onDialog: () => { if (W.dlg) { nextDlg(); return true; } return false; } });
 if (VR_MODE) window.__vr = initVR({ renderer, scene, camera, G, getHero: () => hero, $, toast, startAttack, slotTech, startUlt, jump, useHeal, interact, nextDlg, W, inWorld: () => G.world,
   travel: () => mapBook(), shadowLight: key, heroPanel: () => $('heroX').click(),
   talkTown: () => { if (town.on && !G.world && lf.near) { visit(lf.near); return true; } return false; },
-  nearName: () => G.world ? (W.near && !W.dlg ? W.near.label : '') : (town.on && lf.near ? stops[lf.near][2] + ' • ' + stops[lf.near][3] : '') });
+  nearName: () => G.world ? (W.near && !W.dlg ? W.near.label : '') : offices.on ? offices.text() : (town.on && lf.near ? stops[lf.near][2] + ' • ' + stops[lf.near][3] : '') });
 // ---------- البداية ----------
 if(new URLSearchParams(location.search).has('duel')&&!VR_MODE){
  renderer.setAnimationLoop(null);renderer.setPixelRatio(1);renderer.shadowMap.enabled=false;controls.enabled=false

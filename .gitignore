@@ -5,3 +5,5 @@ out/
 Leaf-Apex.html
 dist-dbg/
 BOR-Cinema.html
+blender/out/
+__pycache__/
