@@ -6,6 +6,7 @@ import { initHandControl } from './handplay.js';
 import { VRS, VR_MODE, initVR } from './vr.js';
 import { initQuality } from './quality.js';
 import { initOffices, OFFICES } from './offices.js';
+import { initOpenWorld } from './openworld.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -4655,7 +4656,7 @@ function buildTown(){
  // curved horizon, parallax over the roof line
  let tex=new THREE.TextureLoader().load('ridge.png');tex.colorSpace=THREE.SRGBColorSpace
  const geo=new THREE.SphereGeometry(435,128,60)
- const mural=new THREE.Mesh(geo,new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{wall:{value:tex},mountains:{value:((t)=>{t.colorSpace=THREE.SRGBColorSpace;return t})(new THREE.TextureLoader().load('horizon.png'))}},vertexShader:`varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec3 d; uniform sampler2D wall,mountains;
+ const mural=new THREE.Mesh(geo,new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{...world.u,wall:{value:tex},mountains:{value:((t)=>{t.colorSpace=THREE.SRGBColorSpace;return t})(new THREE.TextureLoader().load('horizon.png'))}},vertexShader:`varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec3 d; uniform sampler2D wall,mountains;uniform vec3 sunDir,sunCol;uniform vec2 grade;
  void main(){vec3 p=normalize(d);float a=atan(p.x,-p.z);float u=a/.86+.5;float v=asin(p.y)/.484+.015;
  vec3 sky=mix(vec3(.44,.76,1.),vec3(.035,.24,.7),smoothstep(.05,.9,p.y));
  vec3 pic=texture2D(wall,vec2(clamp(u,.001,.999),clamp(v,.002,.998))).rgb;
@@ -4670,8 +4671,11 @@ function buildTown(){
  // تدرّج الغروب: ذهبي عند الأفق، وردي، ثم بنفسجي فوق، مع وهج الشمس
  float hz=1.-smoothstep(-.02,.62,p.y),lum=dot(c,vec3(.3,.59,.11));
  vec3 dusk=mix(vec3(.40,.36,.66),vec3(1.12,.62,.44),smoothstep(0.,.62,hz));dusk=mix(dusk,vec3(1.3,.86,.46),smoothstep(.62,1.,hz));
- c=mix(c,(.25+lum*1.05)*dusk,.66);
- float s=max(dot(p,normalize(vec3(-19.,6.2,13.))),0.);c+=vec3(1.,.62,.28)*(pow(s,9.)*.34+pow(s,90.)*.5)+vec3(1.,.9,.66)*smoothstep(.9988,.9994,s);
+ c=mix(c,(.25+lum*1.05)*dusk,.66*grade.x);
+ vec3 nightC=(.05+lum*.24)*mix(vec3(.10,.15,.36),vec3(.34,.44,.80),hz);c=mix(c,nightC,grade.y*.94);
+ vec2 sg=vec2(a*46.,p.y*64.),cell=floor(sg),sf=fract(sg)-.5;float sh=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453);
+ c+=grade.y*smoothstep(.24,.5,p.y)*step(.93,sh)*smoothstep(.16,.02,length(sf+vec2(fract(sh*91.)-.5,fract(sh*57.)-.5)*.6))*vec3(.8,.88,1.)*fract(sh*17.);
+ float s=max(dot(p,sunDir),0.);c+=mix(vec3(1.,.62,.28)*grade.x,vec3(.35,.45,.8)*.5,grade.y)*(pow(s,9.)*.34+pow(s,90.)*.5)+mix(vec3(1.,.9,.66),vec3(.82,.9,1.),grade.y)*smoothstep(.9988,.9994,s);
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  }`}))
@@ -4902,7 +4906,9 @@ function buildTown(){
  tree(-5.6,7.68,8.82)
  // فسحة بدون أشجار قدام أبواب المكاتب المستقلة
  const clear=t=>!Object.values(OFFICES).some(D=>{if(!D.hut)return false;const r=D.turn||0,x=t.x-D.door[0],z=t.z-D.door[1],f=x*Math.sin(r)+z*Math.cos(r);return f>-D.hut[1]-1&&f<8.5&&Math.abs(x*Math.cos(r)-z*Math.sin(r))<4})
- woods.town=woods.town.filter(clear);town.coll.c=town.coll.c.filter(clear);scatterTrees(group,woods.town)
+ world.build(group,{box,cyl,rod,put,GB,batches,tree,solid:(x,z,r)=>town.coll.c.push({x,z,r,keep:1})})
+ const free=t=>t.keep||clear(t)&&world.clear(t)
+ woods.town=woods.town.filter(free);town.coll.c=town.coll.c.filter(free);scatterTrees(group,woods.town)
  const mat=new THREE.MeshLambertMaterial()
  for(let [g,ls] of batches){
   const m=new THREE.InstancedMesh(g,mat,ls.length)
@@ -4968,6 +4974,7 @@ function townTick(dt){
   G.y=l.y+(l.o.h-l.y)*sat(t,0,.57)+Math.sin(t*Math.PI)*3.1
   if(t===1){town.leap=null;G.lock=0;G.loco='';G.y=l.o.h;sfx('land');town.airStep=0}
  }
+ world.tick(dt,p,G.y,T,town.g.visible&&!vortex&&!opening)
  town.mural.position.copy(p);town.mural.position.y=0
  for(let [j,n] of town.folks.entries()){
   const a=T*.32+j*3.87;n.body.position.set(n.x+.45*Math.sin(a),.035*Math.abs(Math.sin(T*5+j)),n.z+4.9*Math.sin(a))
@@ -4984,12 +4991,17 @@ function townTick(dt){
  const dist=m=>Math.hypot(m.position.x-p.x,m.position.z-p.z)
  const left=town.tokens.filter(m=>m.visible).sort((a,b)=>dist(a)-dist(b)),next=left[0]
  const name=G.y>2?'فوق الأسطح':p.z<-52?'دار المجلس':p.z<-14?'سوق الحرير':Math.abs(p.x)>10?'الثكنات':'ساحة الحرس'
- $('townName').textContent=(p.x>115?'الحي القديم':p.z>22?'بوابة الورق':Math.abs(p.x)>54?'حي النهر':name)+'  ·  '+AR(7-left.length)+' / ٧'
+ $('townName').textContent=(p.z<-96&&p.x<110?'حيّ الجبل':p.x<-51&&p.z<-64?'درب الصخر':p.x<-54?'الحي الغربي':p.x>115?'الحي القديم':p.z>22?'بوابة الورق':Math.abs(p.x)>54?'حي النهر':name)+'  ·  '+AR(7-left.length)+' / ٧'
  if(next){
   const a=Math.atan2(next.position.x-p.x,next.position.z-p.z)-Math.atan2(controls.target.x-camera.position.x,controls.target.z-camera.position.z)
   $('needle').style.transform='rotate('+(-a)+'rad)'
   $('tdist').textContent='الختم  '+AR(Math.round(dist(next)))+' م '+(next.position.y-G.y>2?' ↑':'')
  }else $('tdist').textContent='اكتملت الأختام'
+ const aim=world.goal(p)
+ if(aim){
+  const a=Math.atan2(aim.p.x-p.x,aim.p.z-p.z)-Math.atan2(controls.target.x-camera.position.x,controls.target.z-camera.position.z)
+  $('needle').style.transform='rotate('+(-a)+'rad)';$('tdist').textContent='المهمة  '+AR(Math.round(aim.d))+' م '+(aim.p.y-G.y>2?' ↑':'')
+ }
 }
 function seated(dt){
  if(moveInput().lengthSq()>.01)town.stand=true
@@ -5020,9 +5032,10 @@ function townLight(){
  COLS=town.coll;scene.fog=new THREE.FogExp2(0xf2b48c,.0036)
  hemi.color.set(0xffdcc0);hemi.groundColor.set(0x77608c);hemi.intensity=1.42;key.color.set(0xffb066);key.intensity=3.1;rimL.color.set(0x9a9cff);rimL.intensity=.62;bloom.strength=.22
  key.shadow.radius=3.5
- Object.assign(key.shadow.camera,{left:-17,right:17,top:17,bottom:-17,far:69});key.shadow.camera.updateProjectionMatrix()
+ Object.assign(key.shadow.camera,{left:-17,right:17,top:17,bottom:-17,far:69});key.shadow.camera.updateProjectionMatrix();world.light()
 }
-const offices=initOffices({scene,town,figure,relax,loadL,labelL,openDlg,W,hemi,key,rimL,bloom,townLight,VR:VR_MODE,
+const world=initOpenWorld({scene,SUN,hemi,key,rimL,bloom,town,wallet:()=>wallet(),persist,earn:n=>earn(n),toast,banner,burst,sfx,AR,floor:townFloor,$,visit:k=>visit(k)})
+const offices=initOffices({quest:k=>world.quest(k),scene,town,figure,relax,loadL,labelL,openDlg,W,hemi,key,rimL,bloom,townLight,VR:VR_MODE,
  place(x,z,coll,face=Math.PI){
   COLS=coll||town.coll;if(coll)dummies.forEach(d=>d.g.visible=false)
   G.pos.set(x,0,z);G.y=0;town.elev=0;G.air=false;G.vel.set(0,0,0);G.heading=face;document.body.classList.toggle('office',!!coll);G.vy=0;G.atk=null;G.queue=null;G.loco='';G.lock=0
@@ -5587,6 +5600,7 @@ function mapBook(){if(G.atk?.limit===4)return;
  entries.splice(1,0,['عرض القرية','إعادة الافتتاحية',()=>{shut();warpL(0,47);beginIntro()}])
  if(location.protocol!=='file:')entries.splice(2,0,['نزال خاص ١ ضد ١','خادم Node • بوروتو وديكو',()=>{location.search='?duel'}])
  }
+ if(town.on)entries.unshift(...world.entries(shut,panel,mapBook))
  panel('انتقال فوري   •   L2',G.duel?'اختيار وجهة ينهي النزال الحالي دون مكافأة.':'اختر وجهة  •  الأسهم للتنقّل  •  × للتأكيد  •  ○ للرجوع',entries)
 }
 async function go(k){

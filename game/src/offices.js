@@ -165,7 +165,7 @@ export function initOffices(api) {
   };
   O.leaveQuiet = () => { if (!O.on) return false; O.room.g.visible = false; if (O.hero) O.hero.visible = false; scene.background = O.bg ?? null; O.on = O.near = null; document.body.classList.remove('office'); if (W.dlg) { W.dlg = null; document.getElementById('dlg').hidden = true; } return true; };
   O.leave = () => { const D = OFFICES[O.on]; if (O.leaveQuiet()) { api.townLight(); api.place(D.back[0], D.back[1], null, (D.turn || 0) + Math.PI); } };
-  O.talk = () => { const k = O.on, D = OFFICES[k], n = O.talks[k] = (O.talks[k] ?? -1) + 1; openDlg(D.who.name, D.lines[n % D.lines.length], null, () => api.talked?.(k)); };
+  O.talk = () => { const k = O.on, D = OFFICES[k], q = api.quest?.(k); if (q) return openDlg(D.who.name, q.lines, null, q.onEnd); const n = O.talks[k] = (O.talks[k] ?? -1) + 1; openDlg(D.who.name, D.lines[n % D.lines.length], null, () => api.talked?.(k)); };
   O.tick = (p, T, y) => {
     const D = OFFICES[O.on], w = D.who, m = O.room.m, d = Math.hypot(p.x - w.at[0], p.z - w.at[1]);
     O.near = W.dlg ? null : p.z > D.exit[1] - 1 && Math.abs(p.x) < 1.6 ? 'exit' : d < w.reach ? 'talk' : null;

@@ -27,6 +27,19 @@ for(const why of ['inactive','xr','hidden','manual']){
 }
 for(let j=0;j<6;j++)q.frame(.3,false)
 assert.equal(q.level,1);assert.equal(q.downs,1)
+// العالم المفتوح: اليوم يدور بدون قفزات، والمهام تبدأ وتخلص صح
+const W=await import('data:text/javascript;base64,'+readFileSync('game/src/worldlogic.js').toString('base64'));
+for(let i=0;i<2000;i++){const a=W.dayState(i/2000),b=W.dayState((i+1)/2000);assert(Math.abs(a.hemi-b.hemi)<.03&&Math.abs(a.power-b.power)<.12&&Math.abs(a.night-b.night)<.04,'jump at '+i/2000);assert(a.sun[1]>8)}
+assert.equal(W.dayState(.5).key,0xffb066);assert(W.isNight(.75)&&!W.isNight(.5));
+assert.deepEqual([.02,.25,.5,.75].map(W.phaseOf),[0,1,2,3]);
+for(const [id,q] of Object.entries(W.QUESTS)){
+ const s=W.startQuest(id);
+ if(q.time){assert.equal(W.targets(s).length,1);assert.equal(W.reach(s,1),null);W.reach(s,0);assert.equal(s.left,q.time);assert(W.countdown(s,q.time+1));assert.deepEqual(s.got,[])}
+ q.at.forEach((_,i)=>assert.equal(W.reach(s,i),i===q.at.length-1?'done':'step'));
+ if(!q.roof&&!q.lamps)for(const [x,z] of q.at)assert(W.roadDistance(x,z)<26,id+' far from road');
+}
+for(const g of W.GATES)assert(W.roadDistance(g[0],g[1])<.6);
+console.log('Open world: day cycle, five quests and gates OK');
 const proc=spawn(process.execPath,['studio.mjs'],{env:{...process.env,PORT:'8164'},stdio:['ignore','pipe','inherit']});
 try{
  await once(proc.stdout,'data');

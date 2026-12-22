@@ -174,7 +174,7 @@ export function initVR(api) {
     const dlg = W.dlg ? ($('dlgN')?.textContent || '') + ': ' + ($('dlgT')?.textContent || '') : '';
     const toastEl = $('toast'), toast = toastEl && toastEl.classList.contains('show') ? toastEl.textContent : '';
     const nn = nearName();
-    const info = dlg || toast || txt('banner') || (nn ? 'اضغط X  •  ' + nn : '') || txt('prompt');
+    const info = dlg || toast || ($('banner')?.hidden === false ? $('banT').textContent + ' • ' + $('banS').textContent : '') || (nn ? 'اضغط X  •  ' + nn : '') || txt('prompt') || (/ ث$/.test($('sideL')?.textContent || '') ? $('sideL').textContent : '');
     const hp = Math.max(0, Math.min(1, (G.hp || 0) / (G.max || 100)));
     const key = info + '|' + hp.toFixed(2);
     if (key === V.hudKey) return; V.hudKey = key;

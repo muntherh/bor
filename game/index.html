@@ -322,7 +322,7 @@ body.town #homeTown{display:none}
 @media(max-width:900px){#ledger{top:103px;right:6px;max-width:236px;font-size:11px}#ledger button,#toolsL button{font-size:11px;padding:6px}#toolsL{bottom:90px;left:35%}#ledger div{padding:6px}}
 </style>
 <div id="ledger"><div><b id="coinsL"></b><span id="taskL"></span></div><button id="openL">M  الرحلات</button><button id="shopL">P  المتجر</button><button id="moonL">7  مادارا</button></div>
-<button id="nearL"></button><button id="returnL">العودة للقرية</button><div id="toolsL"><button id="travelX">G • L2 انتقال</button><button id="heroX">تبديل البطل</button><button id="starL">Q شوريكن</button><button id="foxL">6 كوراما</button></div>
+<div id="sideL"></div><button id="nearL"></button><button id="returnL">العودة للقرية</button><div id="toolsL"><button id="travelX">G • L2 انتقال</button><button id="heroX">تبديل البطل</button><button id="starL">Q شوريكن</button><button id="foxL">6 كوراما</button></div>
 <div id="journal" dir="rtl" hidden><article><h2 id="titleL"></h2><p id="textL"></p><section id="linksL"></section><button id="closeL">إغلاق  ×</button></article></div>
 <style>
 #heroX{display:none}body.town #heroX{display:block}
@@ -346,6 +346,7 @@ body.missionL #returnL{top:30%}
 #seal{position:fixed;bottom:12%;left:50%;transform:translateX(-50%);color:white;text-shadow:0 0 25px #6bd5ff;font:bold clamp(19px,4vw,46px) Tahoma,Arial;display:none;pointer-events:none;z-index:40;white-space:nowrap}
 body.seal #seal{display:block}body.seal #hud,body.seal #toolsL,body.seal #ledger,body.seal #techbar,body.seal #heal,body.seal #returnL,body.seal #nearL,body.seal #toast{visibility:hidden}
 body.town #dlg{bottom:176px}body.office #upward{display:none}
+#sideL{display:none;position:fixed;z-index:33;top:152px;right:16px;direction:rtl;font:bold 13px Tahoma,Arial;color:#ffe9bd;background:#3a1c14e0;border:1px solid #e0ad5088;border-radius:9px;padding:8px 12px}body.town #sideL:not(:empty){display:block}body.void #sideL,body.seal #sideL,body.opening #sideL{visibility:hidden}
 body.void #nearL,body.void #ledger,body.void #townHUD,body.void #upward{visibility:hidden}
 </style>
 <div id="voidHUD" hidden dir="rtl"><b>الفراغ اللانهائي</b><i></i></div><div id="seal">توسيع المجال</div>
