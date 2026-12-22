@@ -78,8 +78,8 @@ if(part==1.){R=rx(-sw*.5-.04);piv=vec3(-.158,1.362,0.);}
 else if(part==2.){R=rz(iMove.z*.35)*rx(sw*.5-.04-iMove.z*2.1+iMove.z*.16*sin(iMove.x*.5));piv=vec3(.158,1.362,0.);}
 else if(part==3.){R=rx(sw*.42);piv=vec3(-.09,.9,0.);}
 else if(part==4.){R=rx(-sw*.42);piv=vec3(.09,.9,0.);}
-else if(part==6.){R=rx(sw*.2);piv=vec3(-.09,.9,0.);}
-else if(part==7.){R=rx(-sw*.2);piv=vec3(.09,.9,0.);}
+else if(part==6.){R=rx(sw*.08);piv=vec3(-.09,.9,0.);}
+else if(part==7.){R=rx(-sw*.08);piv=vec3(.09,.9,0.);}
 else if(part==5.){R=ry(iMove.w)*rx(.03*sin(iMove.x*2.)*iMove.y);piv=vec3(0.,1.5,0.);}
 objectNormal=R*objectNormal;
 vTint=role<.5?iSkin:role<1.5?iCloth:role<2.5?iExtra:role<3.5?iHair:role<4.5?vec3(.87,.85,.8):role<5.8?vec3(.05,.035,.03):role<6.2?vec3(1.,.5,.16):role<6.8?vec3(.62,.45,.2):iSkin*vec3(.62,.42,.4);

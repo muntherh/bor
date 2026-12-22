@@ -6,6 +6,7 @@ import { initHandControl } from './handplay.js';
 import { VRS, VR_MODE, LOW_VR, initVR } from './vr.js';
 import { initQuality } from './quality.js';
 import { initLite, fuse } from './lite.js';
+import { initProbe } from './probe.js';
 import { initOffices, OFFICES } from './offices.js';
 import { initOpenWorld } from './openworld.js';
 import { initFolk } from './folk.js';
@@ -329,6 +330,7 @@ function rgbToHsv(r, g, b) {
 
 const lite = initLite({ on: VR_MODE, renderer, camera, G: { get pos() { return G.pos; }, get y() { return G.y; } }, VRS, low: LOW_VR });
 if (lite.dots) scene.add(lite.dots);
+const probe = VR_MODE ? initProbe({ renderer, camera, VRS, lite, place: () => offices.on ? OFFICES[offices.on].label : town.on ? $('townName').textContent.split('·')[0].trim() : G.world ? 'وادي الصقور' : 'الساحة' }) : null;
 const cache = {};
 let hero = null; // البطل الحالي
 const bootBar = $('bar').firstElementChild;
@@ -6033,7 +6035,7 @@ function autumn(group){
 
 const _sh = new THREE.Vector3();
 renderer.setAnimationLoop(() => {
-  clock.update(); const rawDt = clock.getDelta(), dt = Math.min(0.05, rawDt); T += dt; if (lite.on) lite.frame(rawDt, window.__vrSession?.frameRate || 72); window.__q?.frame(rawDt, VRS.on, !!(hero && G.on && !opening && !lf.busy && $('journal').hidden && doors.hidden));
+  clock.update(); const rawDt = clock.getDelta(), dt = Math.min(0.05, rawDt); T += dt; if (lite.on) lite.frame(rawDt, window.__vrSession?.frameRate || 72); probe?.(rawDt); window.__q?.frame(rawDt, VRS.on, !!(hero && G.on && !opening && !lf.busy && $('journal').hidden && doors.hidden));
   if(opening){town.wind?.();filmFrame(rawDt);return}
   pollPad();if(VRS.on)VRS.update();if(lf.busy||!$('journal').hidden||!doors.hidden){if(VRS.on)VRS.render();return}leafFrame(dt);gateUpdate(dt);
   if (G.on && hero) {
