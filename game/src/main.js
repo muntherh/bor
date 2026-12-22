@@ -4,6 +4,7 @@ import {versus} from './versus.js'
 import * as THREE from 'three';
 import { initHandControl } from './handplay.js';
 import { VRS, VR_MODE, LOW_VR, initVR } from './vr.js';
+import { initStorm } from './storm.js';
 import { initQuality } from './quality.js';
 import { initLite, fuse } from './lite.js';
 import { initProbe } from './probe.js';
@@ -11,6 +12,7 @@ import { initOffices, OFFICES } from './offices.js';
 import { initOpenWorld } from './openworld.js';
 import { initFolk } from './folk.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -1529,7 +1531,7 @@ function rivalKO(dir) {if(!R.ko)prize();
   const rewardEpoch=lf.epoch;setTimeout(() => rewardEpoch===lf.epoch&&R.ko&&(G.world ? worldDuelWon() : showDuelResult(true)), 3200);
 }
 // الخصم يضرب اللاعب
-function playerHit(dir, dmg, heavy, at, from) {if(voidState.time>0||voidState.shield>0){ringFx(at,0x58edff,.9);sfx('block');return}
+function playerHit(dir, dmg, heavy, at, from) {if(WATCH.on)dmg=Math.round(dmg*.4);if(voidState.time>0||voidState.shield>0){ringFx(at,0x58edff,.9);sfx('block');return}
   if (G.ko || !(G.duel || G.world) || G.lock) return;
   if (POW.shield > 0) { hitText(at.clone().setY(at.y + 0.3), 'محمي', 'blk'); burst(at, 16, 0x9fe8ff, 3, 0.3); sfx('block'); return; }
   dmg = Math.round(dmg * DIFF[diffKey].dmg * (POW.storm > 0 ? 0.4 : 1));
@@ -1688,7 +1690,7 @@ function rivalUpdate(dt) {
 }
 function pushR(x, z, r) { const dx = R.pos.x - x, dz = R.pos.z - z, d = Math.hypot(dx, dz); if (d < r && d > 1e-4) { R.pos.x = x + dx / d * r; R.pos.z = z + dz / d * r; } }
 $('duel').onclick = startDuel;
-$('dAgain').onclick = ()=>lf.battle?challenge(lf.battle):startDuel();
+$('dAgain').onclick = ()=>lf.battle==='neon'?enterNeon(NEON.opp):lf.battle?challenge(lf.battle):startDuel();
 $('dTrain').onclick = () => {if(lf.battle)return enterTown(); endDuel(); enterArena(); };
 $('diff').onclick = () => {
   const ks = Object.keys(DIFF); diffKey = ks[(ks.indexOf(diffKey) + 1) % ks.length]; S.diff = diffKey; persist();
@@ -4923,7 +4925,7 @@ function buildTown(){
  woods.town=woods.town.filter(free);town.coll.c=town.coll.c.filter(free);folk.build(group,town.coll.c);scatterTrees(group,woods.town)
  const mat=new THREE.MeshLambertMaterial()
  for(let [g,ls] of batches){
-  const m=new THREE.InstancedMesh(g,mat,ls.length)
+  const m=new THREE.InstancedMesh(g,mat,ls.length);m.userData.city=1
   ls.forEach(([matrix,c],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,c)})
   m.receiveShadow=true;m.castShadow=true;m.computeBoundingSphere();group.add(m);lite.adopt(m)
  }
@@ -5187,7 +5189,7 @@ const stops={
 const pathL=['naruto','sasuke','shadow','momo','moon']
 function goalL(){return pathL.find(k=>!wallet().flags[k])}
 function earn(n){wallet().cash+=n;lf.last=n;persist();toast('+'+AR(n)+' ريو   •   الرصيد '+AR(wallet().cash))}
-function prize(){let k=L.active?'moon':lf.battle;if(k)wallet().flags[k]=true;earn(k?stops[k][4]:R.boss?200:65)}
+function prize(){let k=L.active?'moon':lf.battle;if(k)wallet().flags[k]=true;earn(k?(stops[k]?.[4]??(k==='neon'?180:100)):R.boss?200:65)}
 function loadL(k){return lf.loads[k]??=new GLTFLoader().loadAsync(typeof EXTRA==='undefined'?'leaf/'+k+'.glb':EXTRA[k]).then(async g=>{if(k!=='village'&&k!=='house')await lite.trim(k,g);return lite.slim(g,{swap:k!=='gojo'})})}
 function figure(k,asset,height){
  let g=SkeletonUtils.clone(asset.scene),a=new THREE.Group()
@@ -5294,7 +5296,7 @@ function initLeaf(group){
  }
  let facades=lf.facades=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({map:mesh.material.map,side:2}),houses.length)
  houses.forEach(([x,z,w,r],i)=>facades.setMatrixAt(i,new THREE.Matrix4().compose(xyz(x,0,z),new THREE.Quaternion().setFromAxisAngle(xyz(0,1,0),r),xyz(w/width,w/width,w/width))))
- facades.castShadow=facades.receiveShadow=true;facades.frustumCulled=false;group.add(facades);lite.houses(facades)
+ facades.castShadow=facades.receiveShadow=true;facades.frustumCulled=false;facades.userData.city=facades.userData.house=1;group.add(facades);lite.houses(facades)
  })
 }
 function leafHUD(){
@@ -5330,7 +5332,7 @@ function book(){
  let w=wallet(),g=goalL()
  panel('رحلات قرية الورق',g?'المهمة التالية  ◂  '+stops[g][3]+'   •   اختر وجهتك للانتقال مباشرة':'أنهيت المهام الخمس. تقدر تعيد أي مواجهة وتكسب ريو.',
  [...Object.entries(stops).filter(([k])=>k!=="folk").map(([k,[x,z,n,s,r]])=>[(w.flags[k]?'✓  ':'')+n,s+(r?'  +'+AR(r)+' ريو':''),()=>visit(k)]),
- ['وادي الصقور','معسكرات ومهمات إضافية',()=>enterWorld()],['سجل المصادر','المجسّمات وحقوق المصممين',creditsL]])
+ ['مدينة النيون المحرّمة','ساحة أسطورية • اختر خصمك',()=>setTimeout(neonMenu,0)],['وادي الصقور','معسكرات ومهمات إضافية',()=>enterWorld()],['سجل المصادر','المجسّمات وحقوق المصممين',creditsL]])
 }
 function creditsL(){panel('مصادر المجسّمات','نماذج مرفوعة من المستخدم. عُدّلت المقاييس والوضعيات وخامات بعض البيئات للعبة.',[['عودة','الرحلات',book]]);let pre=document.createElement('pre');pre.textContent="game/leaf/exam.glb {'author': 'jmartinez20592 (https://sketchfab.com/JMARTZ504)', 'license': 'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)', 'source': 'https://sketchfab.com/3d-models/chunin-exams-final-stage-896cb83064484d0c96a085ce1883590e', 'title': 'Chunin Exams Final Stage'}\ngame/leaf/field.glb User supplied attachment\ngame/leaf/house.glb {'author': '3D KING FF (https://sketchfab.com/3DKINGFF)', 'license': 'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)', 'source': 'https://sketchfab.com/3d-models/naruto-town-house-1-40a3e24f7db642fb8a6762404d0699fe', 'title': 'Naruto Town House 1'}\ngame/leaf/kurama.glb {'author': '777dotstudio (https://sketchfab.com/777dotstudio)', 'license': 'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)', 'source': 'https://sketchfab.com/3d-models/kurama-animation-7dec04d4a593410092e90baf5dc9fb9b', 'title': 'Kurama animation'}\ngame/leaf/momo.glb {'author': 'KenRan (https://sketchfab.com/kenranbam)', 'license': 'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)', 'source': 'https://sketchfab.com/3d-models/momoshiki-chakra-fruit-boruto-manga-049c0d717c124607b0d6e03a842c60a9', 'title': 'Momoshiki (Chakra Fruit) \u2014 Boruto Manga'}\ngame/leaf/naruto.glb {'author': 'Meta Headz (https://sketchfab.com/MetaHeadz)', 'license': 'CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)', 'source': 'https://sketchfab.com/3d-models/naruto-35d26667e16144a3aa73f5d2ab096654', 'title': 'Naruto'}\ngame/leaf/sasuke.glb {'author': 'wendyyim (https://sketchfab.com/jiong_2000)', 'license': 'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)', 'source': 'https://sketchfab.com/3d-models/adult-uchiha-sasuke-1c8403648388413ea7f355349f8f6ab5', 'title': 'Adult Uchiha Sasuke'}\ngame/leaf/shadow.glb User supplied attachment\ngame/leaf/shureken.glb User supplied attachment\ngame/leaf/six.glb User supplied attachment\ngame/leaf/village.glb {'author': 'kyrox (https://sketchfab.com/kyroxffx)', 'license': 'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)', 'source': 'https://sketchfab.com/3d-models/naruto-hiddenly-village-bd95c17d67c44756b4fa5097bce9a547', 'title': 'Naruto hiddenly village'}\nModels supplied by the user. Adaptations include conversions from FBX, texture compression for the field, arena and village, rescaling, procedural skinning and poses. Source filenames listed in game/leaf. All other assets and code from the supplied Seven-Hills-Grove project except new gameplay, generated landscape, and additions for this edition.\ngame/leaf/sage.glb {'author': 'itadorisenpai76 (https://sketchfab.com/itadorisenpai76)', 'license': 'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)', 'source': 'https://sketchfab.com/3d-models/jump-force--uchiha-madara---3d-model-by-misakimo-d60bca8d94df482bbea228e59ab3faca', 'title': 'jump_force__uchiha_madara___3d_model_by_misakimo'}\ngame/leaf/deku.glb and itachi.glb adapted from uploaded FBX packs, user supplied. Jump Force Madara adapted with texture compression and in-game pose retargeting.\nGojo — Tripo GLB, user supplied. Runtime rig.\n";$('linksL').after(pre)}
 function shop(msg=''){
@@ -5616,7 +5618,7 @@ function mapBook(){if(G.atk?.limit===4)return;
  if(!G.on||lf.busy||vortex||town.leap||G.ko||G.duel&&R.ko||W.cine||W.dlg||W.loading)return
  if(!$('journal').hidden)return shut()
  closeDoors()
- let entries=[['بوابة الورق','العودة للمدينة',()=>go('gate')],...Object.entries(OFFICES).map(([k,o])=>[o.label,o.note,()=>go(k)]),['مادارا','قمر الدم  •  7',()=>go('moon')],['كوراما','نار وكرة طاقة',()=>go('kurama')],['ميدوريا','تحدّي ديكو',()=>go('deku')],['إيتاتشي','ساحة التشونين',()=>go('itachi')],['ساسكي','تدريب النهر',()=>go('sasuke')],['مقاتل الظل','اختبار التشونين',()=>go('shadow')],['موموشيكي','المدرجات',()=>go('momo')],['البلدة القديمة','فوق الأسطح',()=>go('old')],['مبنى المجلس','وسط القرية',()=>go('hall')],['سوق السيوف','تجهيز وشراء',()=>go('shop')],['ناروتو','ابدأ المهام',()=>go('naruto')],['حي النهر','الطريق الشرقي',()=>go('east')],['الحي الغربي','البيوت الجديدة',()=>go('west')],['ساحة الدمى','تدريب حر',()=>go('arena')],['نزال حر','مواجهة سريعة',()=>go('duel')],...Object.entries(ZONES).map(([k,z])=>[z.name,'وادي الصقور',()=>go('w:'+k)])]
+ let entries=[['بوابة الورق','العودة للمدينة',()=>go('gate')],...Object.entries(OFFICES).map(([k,o])=>[o.label,o.note,()=>go(k)]),['مادارا','قمر الدم  •  7',()=>go('moon')],['معركة العظماء','غوجو ضد مادارا • مشاهدة',()=>{shut();watchBattle()}],['مدينة النيون المحرّمة','اختر خصمك: غوجو، مادارا، إيتاشي…',()=>setTimeout(neonMenu,0)],['كوراما','نار وكرة طاقة',()=>go('kurama')],['ميدوريا','تحدّي ديكو',()=>go('deku')],['إيتاتشي','ساحة التشونين',()=>go('itachi')],['ساسكي','تدريب النهر',()=>go('sasuke')],['مقاتل الظل','اختبار التشونين',()=>go('shadow')],['موموشيكي','المدرجات',()=>go('momo')],['البلدة القديمة','فوق الأسطح',()=>go('old')],['مبنى المجلس','وسط القرية',()=>go('hall')],['سوق السيوف','تجهيز وشراء',()=>go('shop')],['ناروتو','ابدأ المهام',()=>go('naruto')],['حي النهر','الطريق الشرقي',()=>go('east')],['الحي الغربي','البيوت الجديدة',()=>go('west')],['ساحة الدمى','تدريب حر',()=>go('arena')],['نزال حر','مواجهة سريعة',()=>go('duel')],...Object.entries(ZONES).map(([k,z])=>[z.name,'وادي الصقور',()=>go('w:'+k)])]
  if(town.on)entries.splice(1,0,['حيّ الجبل','أسطح القرية القديمة خلف المجلس',async()=>{shut();await lf.village;const a=lf.heightside;if(a&&town.on)warpL(a.position.x+(stops.old[0]-125)*a.scale.x/54,a.position.z+(stops.old[1]-181)*a.scale.z/54)}])
  if(!VR_MODE&&town.on){
  entries.splice(1,0,['عرض القرية','إعادة الافتتاحية',()=>{shut();warpL(0,47);beginIntro()}])
@@ -6034,13 +6036,253 @@ function autumn(group){
 }
 
 const _sh = new THREE.Vector3();
+
+// ---------- مدينة النيون المحرّمة: ساحة قتال تختار فيها خصمك ----------
+const NEON_STORY = 'قبل ألف سنة، بعد آخر حرب نينجا، بنى شيوخ الشاكرا مدينة من الزجاج والنيون فوق أرض المعركة نفسها، وختموا فيها أرواح كل الأساطير اللي سقطت. يقولون إن أبراجها تشرب طاقة كل مقاتل يطيح فيها، وعشان كذا أنوارها ما تنطفي أبداً. ما يدخلها إلا اللي يتحدى أسطورة، وما يطلع منها إلا واحد.';
+const NEON_FOES = {
+  gojo: { name: 'غوجو ساتورو', note: 'اللانهائية • الأقوى', hp: 340, techs: ['bolt3', 'firering'], rim: 0x6fb8ff, base: 'gojo', dress: 'gojo' },
+  madara: { name: 'مادارا أوتشيها', note: 'شبح قمر الدم', hp: 420, techs: ['firering', 'fire', 'bolt3'], rim: 0xff365c, base: 'madara' },
+  itachi: { name: 'إيتاشي أوتشيها', note: 'نار الأماتيراسو', hp: 300, techs: ['firering', 'fire', 'bolt'], rim: 0xff4040, base: 'raad', dress: 'itachi' },
+  deku: { name: 'ميدوريا', note: 'ون فور أول', hp: 280, techs: ['bolt', 'fire'], rim: 0x28ff9b, base: 'deku', dress: 'deku' },
+  boruto: { name: 'بوروتو', note: 'نينجا العاصفة', hp: 260, techs: ['bolt', 'bolt3'], rim: 0x7fd6ff, base: 'boruto' },
+  raad: { name: 'رعد', note: 'نينجا الرعد', hp: 220, techs: ['bolt'], rim: 0xb78cff, base: 'raad' },
+  saqr: { name: 'صقر', note: 'سيّاف الحجر', hp: 220, techs: ['fire'], rim: 0x5fd4ff, base: 'saqr' },
+};
+const NEON = { opp: 'gojo', city: null, loading: null, lights: [] };
+function neonMenu() {
+  panel('🌃 مدينة النيون المحرّمة', NEON_STORY + '   •   اختر الأسطورة اللي تبي تتحداها:',
+    [...Object.entries(NEON_FOES).filter(([k]) => k !== 'gojo' || true).map(([k, f]) => [f.name, f.note + '  •  صحة ' + AR(f.hp), () => enterNeon(k)]),
+     ['عودة', 'الرحلات', book]]);
+}
+function loadNeonCity() {
+  if (NEON.loading) return NEON.loading;
+  const lite = LOW_VR || matchMedia('(pointer:coarse)').matches;
+  const ld = new GLTFLoader(), draco = new DRACOLoader();
+  // نسخة الموقع فيها مجلد draco جنب الصفحة، ونسخة التطوير تاخذه من jsdelivr
+  draco.setDecoderPath(document.querySelector('script[src="game.js"]') ? 'draco/' : 'three/addons/libs/draco/gltf/');
+  ld.setDRACOLoader(draco);
+  NEON.loading = ld.loadAsync(lite ? 'city/neon-lite.glb' : 'city/neon.glb').then(g => {
+    const grp = new THREE.Group(), m = g.scene;
+    // الشارع الرئيسي يصير على طول محور z، ونقطة القتال في وسطه
+    m.scale.setScalar(8); m.rotation.y = Math.PI / 2; grp.add(m); grp.position.set(1.6, 0, 16);
+    m.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; const mt = o.material; if (mt?.emissive && mt.emissiveIntensity !== undefined) mt.emissiveIntensity = Math.max(mt.emissiveIntensity, 1.4); } });
+    // أرضية أسفلت لامعة بخطوط نيون (المدينة ما فيها أرض تحت الشارع)
+    const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
+    x.fillStyle = '#100c18'; x.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 3000; i++) { x.fillStyle = Math.random() < 0.5 ? '#1a1526' : '#0a0810'; x.fillRect(Math.random() * 512, Math.random() * 512, 2, 2); }
+    x.strokeStyle = '#ff2bd6'; x.lineWidth = 6; x.shadowColor = '#ff2bd6'; x.shadowBlur = 18; x.beginPath(); x.moveTo(40, 0); x.lineTo(40, 512); x.moveTo(472, 0); x.lineTo(472, 512); x.stroke();
+    x.strokeStyle = '#2bf3ff'; x.shadowColor = '#2bf3ff'; x.setLineDash([40, 40]); x.beginPath(); x.moveTo(256, 0); x.lineTo(256, 512); x.stroke();
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, 12); tex.anisotropy = 8;
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(13, 240), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35, metalness: 0.6, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.35 }));
+    road.rotation.x = -Math.PI / 2; road.position.y = 0.004; road.receiveShadow = true;
+    const base = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: 0x07050c, roughness: 0.9 }));
+    base.rotation.x = -Math.PI / 2; base.position.y = -0.02;
+    const holder = new THREE.Group(); holder.add(grp, road, base);
+    // أضواء نيون حول ساحة القتال
+    [[0xff2bd6, -5, 2], [0x2bf3ff, 5, -2], [0x8a4bff, 0, -9]].forEach(([col, px, pz]) => { const l = new THREE.PointLight(col, 18, 26, 1.6); l.position.set(px, 4, pz); holder.add(l); });
+    // جزيئات مطر خفيف
+    const n = LOW_VR ? 500 : 1500, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) pos.set([(Math.random() - 0.5) * 30, Math.random() * 22, (Math.random() - 0.5) * 40], i * 3);
+    const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const rain = new THREE.Points(rg, new THREE.PointsMaterial({ color: 0x9fdcff, size: 0.05, transparent: true, opacity: 0.6, depthWrite: false })); rain.name = 'neonRain'; holder.add(rain);
+    NEON.city = holder; return holder;
+  });
+  NEON.loading.catch(() => { NEON.loading = null; });
+  return NEON.loading;
+}
+async function enterNeon(opp) {
+  if (lf.busy || vortex) return;
+  const F = NEON_FOES[opp] || NEON_FOES.gojo; NEON.opp = opp in NEON_FOES ? opp : 'gojo';
+  lf.busy = true; shut(); toast('نفتح مدينة النيون المحرّمة…');
+  try {
+    const baseId = F.base, extra = F.dress ? loadL(F.dress) : null;
+    const [city, data] = await Promise.all([loadNeonCity(), getHero(baseId), extra]);
+    if (town.on) enterArena();
+    await startDuel();
+    // نبدّل الخصم بالأسطورة اللي اخترتها
+    if (R.h) scene.remove(R.h.root);
+    let h;
+    if (HEROES[baseId] && baseId !== hero.id) {
+      h = cache[baseId].built || (cache[baseId].built = buildHero(baseId, data));
+      Object.values(h.acts).forEach(a => a.stop()); h.cur = null; h.ninja = 0;
+      if (F.dress && !h.retarget) dress(h, F.dress, await extra);
+      styleHero(h, baseId); h.root.scale.setScalar(S.heights[baseId] || HEROES[baseId].h);
+    } else {
+      h = cloneChar(baseId, { rim: F.rim, rimK: 0.9 });
+      if (F.dress) dress(h, F.dress, await extra);
+    }
+    setRim(h, F.rim); scene.add(h.root);
+    lf.prevSky = scene.background; lf.battle = 'neon'; lf.stage = city;
+    Object.assign(R, { h, id: baseId, hp: F.hp, max: F.hp, techs: F.techs.slice(), boss: false });
+    R.pos.set(0, 0, -3.4); R.heading = 0; R.x = R.pos.x; R.z = R.pos.z; h.root.position.copy(R.pos); h.root.rotation.y = 0;
+    playOn(h, R, 'idle', { loco: 'idle', fade: 0 });
+    G.bound = 5.6; G.bc.set(0, 0, 0);
+    ARENA_OBJS.forEach(m => m.visible = false); scene.children[0].visible = false; dummies.forEach(d => (d.g.visible = false));
+    COLS = { c: [], s: [], b: [], river: false };
+    scene.add(city); scene.background = new THREE.Color(0x07040f);
+    scene.fog = new THREE.FogExp2(0x1a0d2e, 0.011); hemi.intensity = 0.7; bloom.strength = 0.62;
+    $('rn').textContent = F.name; updBars();
+    document.body.classList.add('missionL');
+    banner('مدينة النيون المحرّمة', 'أنت ضد ' + F.name, 'gold');
+    setTimeout(() => toast('أبراجها تشرب طاقة كل مقاتل يطيح… ما يطلع منها إلا واحد'), 3800);
+  } catch (e) { console.error(e); toast('تعذّر فتح مدينة النيون، جرّب مرة ثانية'); if (G.duel) endDuel(); enterTown(); }
+  finally { lf.busy = false; }
+}
+function neonTick(dt) {
+  const r = NEON.city?.parent && NEON.city.getObjectByName('neonRain'); if (!r) return;
+  const p = r.geometry.attributes.position, a = p.array;
+  for (let i = 1; i < a.length; i += 3) { a[i] -= dt * 14; if (a[i] < 0) a[i] += 22; }
+  p.needsUpdate = true;
+}
+
+// ---------- مشاهدة معركة العظماء: غوجو ضد مادارا، القتال تلقائي والكاميرا سينمائية ----------
+const WATCH = { on: false, starting: false, next: 0, combo: 0, blockT: 0, side: 1, sideT: 0, dom: false, shot: 0, shotT: 0, ang: 0, cam: new THREE.Vector3(), tgt: new THREE.Vector3(), snap: true, slowT: 0, over: 0, leapT: 0, lastPhase: 1 };
+window.__watchOn = false;
+const wv = new THREE.Vector3(), wv2 = new THREE.Vector3();
+async function watchBattle() {
+  if (WATCH.starting || lf.busy || vortex) return;
+  WATCH.starting = true; shut?.();
+  try {
+    if (hero?.id !== 'gojo') { toast('نجهّز غوجو…'); await setHero('gojo'); }
+    WATCH.on = window.__watchOn = true; WATCH.dom = false; WATCH.over = 0; WATCH.snap = true; WATCH.shot = 0; WATCH.shotT = 3.5; WATCH.lastPhase = 1;
+    document.body.classList.add('watching'); $('watchHud').hidden = false; $('watchEnd').hidden = true;
+    await challenge('moon');
+    if (!L.active || !R.on) throw Error('moon');
+    R.hp = R.max = 520; G.max = G.hp = 100; G.heals = 6; updBars();
+    $('vcD').textContent = 'معركة العظماء'; $('vcN').textContent = 'غوجو  ✕  مادارا';
+    banner('معركة العظماء', 'غوجو ساتورو ضد مادارا أوتشيها', 'gold');
+  } catch (e) { console.warn(e); stopWatch(true); toast('ما قدرنا نفتح ساحة المعركة، جرّب مرة ثانية'); }
+  finally { WATCH.starting = false; }
+}
+function stopWatch(goHome) {
+  WATCH.on = window.__watchOn = false; G.joy.x = G.joy.y = 0; G.sprintHeld = G.blockHeld = false; G.slow = 1;
+  document.body.classList.remove('watching'); $('watchHud').hidden = true; $('watchEnd').hidden = true;
+  if (goHome) { if (W.fight) endWorldFight(); enterTown(); }
+}
+// وين الخطر: علامة ضربة مادارا أو النيازك
+function watchDanger() {
+  let best = null, bd = 1e9;
+  if (apex.move?.aim) { const a = apex.move, d = Math.hypot(a.aim.x - G.pos.x, a.aim.z - G.pos.z); if (d < a.radius + 1.6) { best = a.aim; bd = d; } }
+  for (const m of L.meteors) if (m.t > 0 && m.circle.visible) { const p = m.circle.position, r = m.circle.scale.x || 2, d = Math.hypot(p.x - G.pos.x, p.z - G.pos.z); if (d < r + 1.4 && d < bd) { best = p; bd = d; } }
+  return best;
+}
+function watchLeap() { // يطير فوق ويضرب الأرض
+  if (G.air || G.atk || G.stun > 0 || G.ko || G.cd > 0) return;
+  jump(); if (!G.air) return; G.vy = 12.5; G.dive = true; WATCH.leapT = T; watchShot(4, 1.6);
+}
+function watchPilot(dt) {
+  if (!WATCH.on) return;
+  if (WATCH.slowT > 0) { WATCH.slowT -= dt; if (WATCH.slowT <= 0) G.slow = 1; }
+  // المعركة خلصت ورجعنا للقرية: نرجّع التحكم لك ونخلي زر الإعادة
+  if (!L.active || !R.on) { if (!WATCH.starting) { if (!WATCH.over) WATCH.over = 1; if (WATCH.over === 1) { WATCH.over = 2; G.slow = 1; document.body.classList.remove('watching'); $('watchEnd').hidden = false; } } return; }
+  G.joy.x = G.joy.y = 0; G.sprintHeld = false; G.blockHeld = false;
+  if (R.ko || G.ko) { if (!WATCH.over) { WATCH.over = 1; setTimeout(() => { if (WATCH.on) $('watchEnd').hidden = false; }, 2600); banner(R.ko ? 'غوجو انتصر' : 'مادارا انتصر', R.ko ? 'اللانهائية ما تنكسر' : 'قمر الدم أقوى الليلة', 'gold'); } return; }
+  if (G.cd > 0 || G.lock) return;
+  // مادارا يتحول (سوسانو): لقطة قريبة وبطء
+  if (R.phase !== WATCH.lastPhase) { WATCH.lastPhase = R.phase; watchShot(2, 2.6); watchSlow(0.35, 1.2); }
+  const to = wv.copy(R.pos).sub(G.pos).setY(0), d = to.length() || 0.01; to.divideScalar(d);
+  const perp = wv2.set(-to.z, 0, to.x);
+  if (T > WATCH.sideT) { WATCH.side = Math.random() < 0.5 ? -1 : 1; WATCH.sideT = T + 1.5 + Math.random() * 2; }
+  const move = new THREE.Vector3(); let sprint = false;
+  const danger = watchDanger();
+  if (danger) { move.set(G.pos.x - danger.x, 0, G.pos.z - danger.z).normalize().addScaledVector(perp, 0.5 * WATCH.side); sprint = true; }
+  else if (d > 7.5) { move.copy(to); sprint = true; }
+  else if (d > 3) move.copy(to).multiplyScalar(0.45).addScaledVector(perp, 0.8 * WATCH.side);
+  else if (d < 1.3) move.copy(to).multiplyScalar(-0.6);
+  // الصد: مادارا يضرب وهو قريب
+  if (R.atk && d < 3.2 && WATCH.blockT <= 0 && !G.atk && Math.random() < dt * 6) WATCH.blockT = 0.45 + Math.random() * 0.3;
+  if (WATCH.blockT > 0) { WATCH.blockT -= dt; G.blockHeld = true; move.set(0, 0, 0); sprint = false; }
+  // القرارات
+  const v = voidState, ready = i => v.cd[i] <= 0;
+  if (!G.atk && !G.air && !G.blockHeld && T > WATCH.next) {
+    WATCH.next = T + 0.3 + Math.random() * 0.45;
+    const r = Math.random();
+    if (G.hp < G.max * 0.35 && G.heals > 0 && r < 0.5) useHeal();
+    else if (R.phase >= 2 && !WATCH.dom && ready(4)) { castV(4); WATCH.dom = true; watchShot(5, 4.5); watchSlow(0.4, 1); }
+    else if (ready(3) && (danger || G.hp < G.max * 0.55) && r < 0.45) { castV(3); watchShot(1, 2); }
+    else if (d < 2.6) { if (r < 0.22) watchLeap(); else { castV(5); WATCH.combo = 2 + Math.floor(Math.random() * 3); } }
+    else if (d < 10 && ready(2) && r < 0.3) { castV(2); watchShot(3, 3); watchSlow(0.45, 0.8); }
+    else if (d < 9 && ready(0) && r < 0.55) castV(0);
+    else if (d < 7 && ready(1) && r < 0.55) castV(1);
+    else if (d < 6.5 && r < 0.25) watchLeap();
+  }
+  if (WATCH.combo > 0 && G.atk?.limit === 5 && G.atk.t > 0.18 && !G.atk.chain) { castV(5); WATCH.combo--; }
+  // نحول الاتجاه لعصا تحكم نسبةً للكاميرا (نفس حساب moveInput)
+  if (move.lengthSq() > 1e-4) {
+    move.normalize();
+    const cf = VRS.on ? VRS.fwd.clone() : new THREE.Vector3().subVectors(controls.target, camera.position).setY(0).normalize();
+    const cr = new THREE.Vector3(-cf.z, 0, cf.x);
+    G.joy.y = -move.dot(cf); G.joy.x = move.dot(cr); G.sprintHeld = sprint;
+  }
+}
+function watchSlow(k, t) { G.slow = k; WATCH.slowT = t; }
+function watchShot(i, t) { if (WATCH.shot !== i) WATCH.snap = true; WATCH.shot = i; WATCH.shotT = t || 3 + Math.random() * 2; }
+// الكاميرا: لقطات تتبدل، تتبع الاثنين وتقرب وقت الحركات الكبيرة
+function watchCam(dt) {
+  if (!WATCH.on || !L.active || !R.on) return;
+  WATCH.shotT -= dt;
+  if (WATCH.shotT <= 0) { const pick = [0, 0, 1, 2, 3, 4]; let n; do n = pick[Math.floor(Math.random() * pick.length)]; while (n === WATCH.shot && Math.random() < 0.7); watchShot(n, 3.5 + Math.random() * 2.5); }
+  const gy = (G.y || 0), mid = new THREE.Vector3().addVectors(G.pos, R.pos).multiplyScalar(0.5); mid.y = 1.3 + gy * 0.5;
+  const to = new THREE.Vector3().subVectors(R.pos, G.pos).setY(0); const sep = to.length() || 1; to.divideScalar(sep);
+  const side = new THREE.Vector3(-to.z, 0, to.x);
+  const pos = new THREE.Vector3(), tgt = mid.clone();
+  WATCH.ang += dt * 0.22;
+  switch (WATCH.shot) {
+    case 1: // ورا غوجو
+      pos.copy(G.pos).addScaledVector(to, -3.2).addScaledVector(side, 1.2).setY(1.9 + gy); tgt.copy(R.pos).setY(2.1); break;
+    case 2: // ورا مادارا (أطول)
+      pos.copy(R.pos).addScaledVector(to, 3.6).addScaledVector(side, -1.4).setY(3.1); tgt.copy(G.pos).setY(1.3 + gy); break;
+    case 3: // زاوية واطية بطولية
+      pos.copy(mid).addScaledVector(side, sep * 0.6 + 4.2).setY(0.45); tgt.y = 1.9 + gy * 0.6; break;
+    case 4: // من فوق (الطيران)
+      pos.copy(mid).addScaledVector(side, 5).addScaledVector(to, -2).setY(7.5 + gy); tgt.y = 1 + gy; break;
+    case 5: // المجال: يدور قريب حول غوجو
+      pos.set(G.pos.x + Math.sin(WATCH.ang * 3) * 3.4, 1.7, G.pos.z + Math.cos(WATCH.ang * 3) * 3.4); tgt.copy(G.pos).setY(1.5); break;
+    default: { // تدور حولهم من بعيد
+      const r = 6.5 + sep * 0.8; pos.set(mid.x + Math.sin(WATCH.ang) * r, 2.8 + Math.sin(WATCH.ang * 0.7) * 0.8, mid.z + Math.cos(WATCH.ang) * r); }
+  }
+  // ما ننزل تحت الأرض ولا نطلع برا الساحة كثير
+  pos.y = Math.max(0.35, pos.y); const pr = Math.hypot(pos.x, pos.z); if (pr > 17) { pos.x *= 17 / pr; pos.z *= 17 / pr; }
+  if (VRS.on) { // في النظارة: لقطات ثابتة بدون حركة عشان ما تدوخ
+    if (WATCH.snap) { WATCH.cam.copy(pos); WATCH.tgt.copy(tgt); WATCH.snap = false; }
+    WATCH.tgt.lerp(tgt, 1 - Math.exp(-dt * 2));
+  } else if (WATCH.snap) { WATCH.cam.copy(pos); WATCH.tgt.copy(tgt); WATCH.snap = false; }
+  else { const k = 1 - Math.exp(-dt * 3.2); WATCH.cam.lerp(pos, k); WATCH.tgt.lerp(tgt, 1 - Math.exp(-dt * 5)); }
+  camera.position.copy(WATCH.cam); controls.target.copy(WATCH.tgt); camera.lookAt(WATCH.tgt);
+}
+{
+  const hudW = document.createElement('div'); hudW.id = 'watchHud'; hudW.hidden = true;
+  hudW.innerHTML = '<b>👑 معركة العظماء</b><span>غوجو ✕ مادارا</span><button type="button" id="watchCamB">🎥 لقطة ثانية</button><button type="button" id="watchSlowB">🐢 بطيء</button><button type="button" id="watchExit">خروج</button><div id="watchEnd" hidden><button type="button" id="watchAgain">↻ شاهدها مرة ثانية</button></div>';
+  document.body.appendChild(hudW);
+  const st = document.createElement('style');
+  st.textContent = `#watchHud{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:8;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;background:#140b16e0;border:1px solid #f2b84b88;border-radius:16px;padding:8px 14px;color:#fff;font:15px Tajawal,Tahoma,sans-serif;max-width:94vw}
+#watchHud[hidden]{display:none}#watchHud b{color:#f2b84b;font:700 18px "Reem Kufi",Tajawal,sans-serif}#watchHud button{min-height:42px;padding:0 12px;border-radius:10px;border:1px solid #ffffff33;background:#ffffff14;color:#fff;font:700 14px Tajawal,Tahoma,sans-serif;cursor:pointer}
+#watchHud button.on{background:#f2b84b;color:#1d1206}#watchEnd{flex-basis:100%;display:flex;justify-content:center}#watchEnd[hidden]{display:none}#watchAgain{background:linear-gradient(90deg,#f2b84b,#e0703e)!important;color:#1d1206!important;min-height:48px!important;font-size:16px!important}
+body.watching #hud .top,body.watching #techbar,body.watching #heal,body.watching #pw,body.watching #joy,body.watching #pads,body.watching #help,body.watching #toolsL,body.watching #ledger,body.watching #stormHud{display:none!important}
+#watchBtn{width:100%;margin-top:8px;min-height:52px;font-size:17px;background:linear-gradient(90deg,#3b1d6e,#a0213c);color:#fff}#neonBtn{width:100%;margin-top:8px;min-height:52px;font-size:17px;background:linear-gradient(90deg,#ff2bd6,#2b6bff);color:#fff}`;
+  document.head.appendChild(st);
+  $('watchCamB').onclick = () => watchShot((WATCH.shot + 1) % 5, 6);
+  $('watchSlowB').onclick = e => { const on = !e.currentTarget.classList.contains('on'); e.currentTarget.classList.toggle('on', on); G.slow = on ? 0.45 : 1; WATCH.slowT = on ? 1e9 : 0; };
+  $('watchExit').onclick = () => stopWatch(true);
+  $('watchAgain').onclick = async () => { stopWatch(true); await new Promise(r => setTimeout(r, 400)); watchBattle(); };
+  // زر في لوحة البطل
+  const wb = document.createElement('button'); wb.className = 'btn'; wb.id = 'watchBtn'; wb.type = 'button'; wb.textContent = '👑 مشاهدة معركة العظماء';
+  wb.onclick = () => watchBattle();
+  const anchor = $('trailerBtn') || $('world'); anchor?.insertAdjacentElement('afterend', wb);
+  const nb = document.createElement('button'); nb.className = 'btn'; nb.id = 'neonBtn'; nb.type = 'button'; nb.textContent = '🌃 مدينة النيون المحرّمة';
+  nb.onclick = () => { if (!town.on && !G.on) enterTown(); setTimeout(neonMenu, 0); }; wb.insertAdjacentElement('afterend', nb);
+  addEventListener('keydown', e => { if (WATCH.on && e.code === 'Escape') { e.stopImmediatePropagation(); stopWatch(true); } }, true);
+}
+
 renderer.setAnimationLoop(() => {
   clock.update(); const rawDt = clock.getDelta(), dt = Math.min(0.05, rawDt); T += dt; if (lite.on) lite.frame(rawDt, window.__vrSession?.frameRate || 72); probe?.(rawDt); window.__q?.frame(rawDt, VRS.on, !!(hero && G.on && !opening && !lf.busy && $('journal').hidden && doors.hidden));
   if(opening){town.wind?.();filmFrame(rawDt);return}
-  pollPad();if(VRS.on)VRS.update();if(lf.busy||!$('journal').hidden||!doors.hidden){if(VRS.on)VRS.render();return}leafFrame(dt);gateUpdate(dt);
+  pollPad();if(VRS.on)VRS.update();if(lf.busy||!$('journal').hidden||!doors.hidden){if(VRS.on)VRS.render();return}leafFrame(dt);gateUpdate(dt);window.__storm?.update(dt);if(lf.battle==='neon')neonTick(dt);
   if (G.on && hero) {
+    watchPilot(dt);
     arenaUpdate(dt);
     controls.update();
+    watchCam(dt);
   } else {
     controls.update();
     if (hero) {
@@ -6115,7 +6357,12 @@ renderer.setAnimationLoop(() => {
 // ---------- الجودة التلقائية ----------
 window.__q = initQuality({ renderer, scene, composer, bloom, shadowLight: key, resize, toast, $ });
 // ---------- تحكم اليد بالكاميرا ----------
-window.__hand = initHandControl({ G, $, toast, startAttack, slotTech, startUlt, jump, canAct: () => G.on, onDialog: () => { if (W.dlg) { nextDlg(); return true; } return false; } });
+window.__hand = initHandControl({ G, $, toast, startAttack, slotTech, startUlt, jump, canAct: () => G.on, storm: () => window.__storm, onDialog: () => { if (W.dlg) { nextDlg(); return true; } return false; } });
+// قبضة العاصفة: إشارات اليد تكسّر القرية (بالكاميرا أو يدين الـVR)
+window.__storm = initStorm({ scene, camera, renderer, G, $, toast, low: LOW_VR, getHero: () => hero, heroId: () => S.hero, heroName: () => HEROES[S.hero]?.name || '',
+  handOn: () => !!window.__hand?.on, vrRig: () => VRS.rig, floor: (x, z) => town.on ? townFloor(x, z) : G.pos.y,
+  cityParts: () => { if (!town.on) return []; lite.release(); const a = []; for (const o of town.g.children) if (o.userData.city) a.push(o); return a; },
+  anim: k => { try { if (G.on && hero && !G.atk) startAttack(k); } catch (e) {} } });
 if (VR_MODE) window.__vr = initVR({ renderer, scene, camera, G, getHero: () => hero, $, toast, startAttack, slotTech, startUlt, jump, useHeal, interact, nextDlg, W, inWorld: () => G.world,
   travel: () => mapBook(), shadowLight: key, heroPanel: () => $('heroX').click(),
   talkTown: () => { if (town.on && !G.world && lf.near) { visit(lf.near); return true; } return false; },
@@ -6155,6 +6402,7 @@ try {
 $('boot').remove();
 if (location.search.includes('world')) enterWorld();
 else if (location.search.includes('arena')) enterArena();
-else {enterTown();if(!location.search.includes('skip'))beginIntro()}
+else enterTown();
+if (/[?&]watch\b/.test(location.search)) setTimeout(watchBattle, 900);
 }
 }

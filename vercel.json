@@ -1,0 +1,8 @@
+{
+  "buildCommand": "npm run build:web",
+  "outputDirectory": "dist-web",
+  "cleanUrls": true,
+  "headers": [
+    { "source": "/(.*)\\.(glb|png|jpg|mp4)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] }
+  ]
+}

@@ -18,3 +18,4 @@ game/offices/maple.glb (مكتب القيقب) — تصميم أصلي لهذا 
 game/three/addons/libs/draco — Google Draco decoder, Apache-2.0 (مرفق مع three.js).
 
 game/offices/rain.glb (مرصد المطر)، candle.glb (غرفة الشموع)، rock.glb (قاعة الصخر)، white.glb (المكتب الأبيض) — تصاميم أصلية لهذا المشروع، مبنية بالكود في blender/office_rooms.py وblender/office_kit.py. كل الخامات مولّدة رقميًا. لا أصول خارجية. الشخصيات داخلها هي ملفات game/leaf الموجودة (sasuke وitachi وsage وgojo) بتراخيصها المذكورة أعلاه.
+game/city/neon.glb and neon-lite.glb {'author': 'mortalityrexotable (https://sketchfab.com/mortalityrexotable)', 'license': 'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)', 'source': 'https://sketchfab.com/3d-models/cyberpunk-city-3f24e5c5bf924f46b30d9a392afa9624', 'title': 'Cyberpunk City'} — supplied by the user, compressed (Draco, WebP) and the lite copy simplified for phones and Quest.

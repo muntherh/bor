@@ -88,6 +88,12 @@ export function initLite({ on, renderer, camera, G, VRS, low }) {
     mesh.count = k; mesh.visible = k > 0; if (!k) return;
     for (const [a, w] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3]]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, k * w); a.needsUpdate = true; }
   };
+  // قبضة العاصفة تكسّر القطع برقمها: نرجّع كل قطعة مكانها ونوقف الترتيب من أول ضربة
+  L.release = () => {
+    if (!on || L.freed) return; L.freed = true;
+    for (const { mesh, n, M, C } of statics) { mesh.instanceMatrix.array.set(M); mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.needsUpdate = true; if (C) { mesh.instanceColor.array.set(C); mesh.instanceColor.clearUpdateRanges(); mesh.instanceColor.needsUpdate = true; } mesh.count = n; mesh.visible = true; }
+    for (const h of homes) { h.near.instanceMatrix.array.set(h.M); h.near.instanceMatrix.needsUpdate = true; h.near.count = h.n; h.near.visible = true; h.far.count = 0; h.far.visible = false; }
+  };
   // البيوت: القريب مجسّم كامل، والبعيد صورة من ١٦ زاوية نختار أقربها لعينك
   L.houses = near => {
     if (!on) return; const S = 320, geo = near.geometry; geo.computeBoundingBox(); const b = geo.boundingBox, R = Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z) * 1.16, H = b.max.y * 1.02;
@@ -100,7 +106,7 @@ export function initLite({ on, renderer, camera, G, VRS, low }) {
     const far = new THREE.InstancedMesh(g, mat, near.count); far.frustumCulled = false; far.count = 0; near.parent.add(far); homes.push({ near, far, tile, M: near.instanceMatrix.array.slice(), n: near.count, R }); memo.delete('town');
   };
   L.update = () => {
-    if (!on || !L.turned('town')) return; for (const s of statics) sweep(s);
+    if (!on || L.freed || !L.turned('town')) return; for (const s of statics) sweep(s);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     for (const h of homes) {
       h.near.count = h.far.count = 0;

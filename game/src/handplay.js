@@ -1,6 +1,6 @@
 // تحكم اليد بالكاميرا: إشارات اليد تطلق الضربات والتقنيات (الحركة تبقى على الكيبورد أو يد التحكم)
 // ما نعرض صورة الكاميرا أبداً، بس اسم الإشارة
-import { startHands, pose } from './handtrack.js';
+import { startHands, pose, openCamera, IOS } from './handtrack.js';
 
 export const HAND_MOVES = [
   ['✊', 'قبضة ودزّها قدام', 'ضربة (كررها للكومبو)'],
@@ -22,7 +22,11 @@ export function initHandControl(api) {
   const { G, $, toast, startAttack, slotTech, startUlt, jump, canAct, onDialog } = api;
   const btn = $('handBtn'), chip = $('handChip'), help = $('handHelp');
   help.querySelector('ul').innerHTML = HAND_MOVES.map(m => `<li><span>${m[0]}</span><b>${m[2]}</b><small>${m[1]}</small></li>`).join('');
+  // الفيديو لازم يكون داخل الصفحة (مخفي) عشان سفاري في الآيفون يعطينا الصور
   const video = document.createElement('video'); video.playsInline = true; video.muted = true;
+  video.setAttribute('playsinline', ''); video.setAttribute('muted', ''); video.setAttribute('aria-hidden', 'true');
+  video.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1';
+  document.body.appendChild(video);
   const H = { on: false, busy: false, hl: null, lastT: -1, hist: [], stable: 'none', cand: 'none', candT: 0, since: 0, fired: false, cool: 0, sm: null, lost: 0 };
   const now = () => performance.now() / 1000;
   const say = (t, cls) => { chip.textContent = t; chip.className = cls || ''; };
@@ -37,13 +41,17 @@ export function initHandControl(api) {
     if (H.busy) return; H.busy = true; chip.hidden = false; say('نجهّز الكاميرا…');
     try {
       if (!H.hl) H.hl = await startHands(video, t => say(t));
-      else { const s = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false }); video.srcObject = s; await video.play(); }
+      else await openCamera(video);
       H.on = true; btn.classList.add('on'); btn.textContent = '✋ اليد شغّالة'; document.body.classList.add('handon');
       help.hidden = false; clearTimeout(H.ht); H.ht = setTimeout(() => { help.hidden = true; }, 14000);
       say(POSE_AR.none); toast('تحكم اليد شغّال: الحركة بالكيبورد أو يد التحكم، والضرب بيدك');
     } catch (e) {
       stop();
-      toast(e.message === 'nomodel' ? 'ملفات تتبع اليد مو موجودة في هذي النسخة' : e.name === 'NotAllowedError' ? 'الكاميرا مرفوضة: اسمح لها من المتصفح' : 'ما قدرنا نشغّل الكاميرا (' + (e.name || e.message) + ')');
+      toast(e.message === 'nomodel' ? 'ما قدرنا نحمّل نموذج تتبع اليد، تأكد من الإنترنت وجرّب مرة ثانية'
+        : e.name === 'NotAllowedError' ? (IOS ? 'الكاميرا مرفوضة: افتح الإعدادات ← تطبيقات ← سفاري ← الكاميرا واختر «اسأل» أو «سماح»، وبعدها حدّث الصفحة' : 'الكاميرا مرفوضة: اسمح لها من المتصفح')
+        : e.name === 'NoCamera' ? 'هذا المتصفح ما يسمح بالكاميرا. افتح الرابط في سفاري نفسه (مو من داخل تطبيق ثاني)'
+        : e.name === 'NotReadableError' ? 'الكاميرا مشغولة في تطبيق ثاني، سكّره وجرّب'
+        : 'ما قدرنا نشغّل الكاميرا (' + (e.name || e.message) + ')');
     }
     H.busy = false;
   }
@@ -63,6 +71,8 @@ export function initHandControl(api) {
   }
 
   function frame(L, t = now()) {
+    // وضع قبضة العاصفة: الإشارات تروح للقوى بدل الضرب
+    const storm = api.storm?.(); if (storm?.on) { G.blockHeld = false; storm.handFrame(L, t); return; }
     // تنعيم بسيط
     if (!H.sm) H.sm = L.map(p => ({ ...p }));
     else for (let i = 0; i < 21; i++) { const a = H.sm[i], b = L[i]; a.x += (b.x - a.x) * 0.6; a.y += (b.y - a.y) * 0.6; a.z += (b.z - a.z) * 0.6; }
@@ -100,7 +110,7 @@ export function initHandControl(api) {
     let r; try { r = H.hl.detectForVideo(video, performance.now()); } catch (e) { return; }
     const L = r.landmarks && r.landmarks[0];
     if (L) { H.lost = 0; frame(L); }
-    else if (++H.lost > 4) { H.sm = null; H.hist.length = 0; if (H.stable !== 'none') { H.stable = H.cand = 'none'; say(POSE_AR.none); } G.blockHeld = false; }
+    else if (++H.lost > 4) { api.storm?.()?.handLost(); H.sm = null; H.hist.length = 0; if (H.stable !== 'none') { H.stable = H.cand = 'none'; say(POSE_AR.none); } G.blockHeld = false; }
   }
   requestAnimationFrame(loop);
   return { start, stop, get on() { return H.on; }, frame, H };

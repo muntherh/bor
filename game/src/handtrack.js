@@ -26,7 +26,23 @@ async function fetched(name) {
   return null;
 }
 
+// آيفون وآيباد (سفاري): نستخدم المعالج بدل كرت الشاشة لتتبع اليد، لأنه أضمن هناك
+export const IOS = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+export const CAM = { video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false };
+
+// نفتح الكاميرا أول شي (وهو داخل ضغطة الزر)، لأن سفاري يحب الطلب يكون مع اللمسة
+export async function openCamera(video) {
+  if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('nocam'), { name: 'NoCamera' });
+  video.setAttribute('playsinline', ''); video.setAttribute('muted', ''); video.setAttribute('autoplay', '');
+  video.playsInline = true; video.muted = true;
+  const stream = await navigator.mediaDevices.getUserMedia(CAM);
+  video.srcObject = stream; await video.play();
+  return stream;
+}
+
 export async function startHands(video, onStatus) {
+  onStatus('نشغّل الكاميرا…');
+  await openCamera(video);
   const {HandLandmarker}=await import('@mediapipe/tasks-vision').catch(()=>{const url='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/+esm';return import(url)})
   let wasm = embedded('mp-wasm'), loader = embedded('mp-loader'), model = embedded('mp-model');
   if (!wasm || !loader || !model) {
@@ -34,16 +50,13 @@ export async function startHands(video, onStatus) {
     [loader, wasm, model] = await Promise.all(['vision_wasm_internal.js', 'vision_wasm_internal.wasm', 'hand_landmarker.task'].map(fetched));
   }
   if (!wasm || !loader || !model) throw new Error('nomodel');
-  onStatus('نشغّل الكاميرا…');
-  const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
-  video.srcObject = stream; await video.play();
   onStatus('نجهّز تتبع اليد…');
   const fileset = {
     wasmLoaderPath: URL.createObjectURL(new Blob([loader], { type: 'text/javascript' })),
     wasmBinaryPath: URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' })),
   };
   let hl;
-  for (const delegate of ['GPU', 'CPU']) {
+  for (const delegate of IOS ? ['CPU'] : ['GPU', 'CPU']) {
     try {
       hl = await HandLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetBuffer: model, delegate }, runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: 0.55, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
       break;
